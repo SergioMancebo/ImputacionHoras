@@ -32,40 +32,42 @@ export function ConsumptionTable({ projects }: { projects: ProjectConsumption[] 
       {projects.length === 0 ? (
         <p className="muted">No hay proyectos con estos filtros.</p>
       ) : (
-        <table className="table summary-table" aria-label="Horas por proyecto y tarea">
-          <thead>
-            <tr>
-              <th>Proyecto / tarea</th>
-              <th className="num">Estimadas</th>
-              <th className="num">Consumidas</th>
-              <th className="num">En el filtro</th>
-              <th className="num">Restante</th>
-              <th className="num">% consumo</th>
-            </tr>
-          </thead>
-          <tbody>
-            {projects.flatMap((p) => [
-              <tr key={`p${p.project_id}`} className="project-row">
-                <th scope="row">
-                  {p.project_nombre}
-                  {!p.project_activo && <span className="badge inactive-tag">inactivo</span>}
-                  <br />
-                  <span className="muted">{p.cliente_departamento}</span>
-                </th>
-                <Cells item={p} />
-              </tr>,
-              ...p.tasks.map((t) => (
-                <tr key={`t${t.task_id}`} className="task-row">
-                  <td>
-                    {t.task_nombre}
-                    {!t.task_activo && <span className="badge inactive-tag">inactiva</span>}
-                  </td>
-                  <Cells item={t} />
-                </tr>
-              )),
-            ])}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="table summary-table" aria-label="Horas por proyecto y tarea">
+            <thead>
+              <tr>
+                <th>Proyecto / tarea</th>
+                <th className="num">Estimadas</th>
+                <th className="num">Consumidas</th>
+                <th className="num">En el filtro</th>
+                <th className="num">Restante</th>
+                <th className="num">% consumo</th>
+              </tr>
+            </thead>
+            <tbody>
+              {projects.flatMap((p) => [
+                <tr key={`p${p.project_id}`} className="project-row">
+                  <th scope="row">
+                    {p.project_nombre}
+                    {!p.project_activo && <span className="badge inactive-tag">inactivo</span>}
+                    <br />
+                    <span className="muted">{p.cliente_departamento}</span>
+                  </th>
+                  <Cells item={p} />
+                </tr>,
+                ...p.tasks.map((t) => (
+                  <tr key={`t${t.task_id}`} className="task-row">
+                    <td>
+                      {t.task_nombre}
+                      {!t.task_activo && <span className="badge inactive-tag">inactiva</span>}
+                    </td>
+                    <Cells item={t} />
+                  </tr>
+                )),
+              ])}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

@@ -65,21 +65,23 @@ export function ProjectCard({ project }: { project: Project }) {
       <details open>
         <summary>Tareas ({project.tasks.length})</summary>
         {project.tasks.length > 0 && (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Tarea</th>
-                <th>Horas estimadas</th>
-                <th>Estado</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {project.tasks.map((task) => (
-                <TaskRow key={task.id} task={task} />
-              ))}
-            </tbody>
-          </table>
+          <div className="table-scroll">
+            <table className="table" aria-label={`Tareas de ${project.nombre}`}>
+              <thead>
+                <tr>
+                  <th>Tarea</th>
+                  <th>Horas estimadas</th>
+                  <th>Estado</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {project.tasks.map((task) => (
+                  <TaskRow key={task.id} task={task} />
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
         <AddTaskForm projectId={project.id} />
       </details>

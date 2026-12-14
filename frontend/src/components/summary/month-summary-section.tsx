@@ -32,28 +32,30 @@ export async function MonthSummarySection({ mes, semana }: { mes: string; semana
         En semanas enviadas: {hours2(month.total_enviado)} · En borrador:{" "}
         {hours2(month.total_borrador)}
       </p>
-      <table className="table" aria-label="Semanas del mes">
-        <thead>
-          <tr>
-            <th>Semana</th>
-            <th>Estado</th>
-            <th className="num">Horas en el mes</th>
-          </tr>
-        </thead>
-        <tbody>
-          {month.weeks.map((week) => (
-            <tr key={week.week_start}>
-              <td className="capitalize">
-                {dayLabel(week.week_start)} – {dayLabel(addDays(week.week_start, 6))}
-              </td>
-              <td>
-                <span className={`badge ${week.estado}`}>{ESTADO_TEXT[week.estado]}</span>
-              </td>
-              <td className="num">{hours2(week.hours)}</td>
+      <div className="table-scroll">
+        <table className="table" aria-label="Semanas del mes">
+          <thead>
+            <tr>
+              <th>Semana</th>
+              <th>Estado</th>
+              <th className="num">Horas en el mes</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {month.weeks.map((week) => (
+              <tr key={week.week_start}>
+                <td className="capitalize">
+                  {dayLabel(week.week_start)} – {dayLabel(addDays(week.week_start, 6))}
+                </td>
+                <td>
+                  <span className={`badge ${week.estado}`}>{ESTADO_TEXT[week.estado]}</span>
+                </td>
+                <td className="num">{hours2(week.hours)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <h3>Por proyecto y tarea</h3>
       <HoursTable projects={month.projects} label="Horas del mes por proyecto y tarea" />
     </section>
