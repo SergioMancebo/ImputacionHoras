@@ -129,3 +129,29 @@ def test_imputacion_exige_tarea_del_mismo_proyecto(session: Session) -> None:
     )
     with pytest.raises(IntegrityError):
         session.flush()
+
+
+def test_bd_impide_proyectos_con_el_mismo_nombre(session: Session) -> None:
+    session.add(Project(nombre="Web", cliente_departamento="A"))
+    session.flush()
+    session.add(Project(nombre="WEB", cliente_departamento="B"))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+def test_bd_impide_tareas_repetidas_en_un_proyecto(session: Session) -> None:
+    web = Project(nombre="Web", cliente_departamento="A")
+    otro = Project(nombre="Otro", cliente_departamento="B")
+    session.add_all([web, otro])
+    session.flush()
+    session.add_all(
+        [
+            Task(project_id=web.id, nombre="Diseño"),
+            Task(project_id=otro.id, nombre="Diseño"),
+        ]
+    )
+    session.flush()  # mismo nombre en proyectos distintos: válido
+
+    session.add(Task(project_id=web.id, nombre="diseño"))
+    with pytest.raises(IntegrityError):
+        session.flush()

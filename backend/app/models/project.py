@@ -4,9 +4,11 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     ForeignKey,
+    Index,
     Numeric,
     String,
     UniqueConstraint,
+    text,
     true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -18,13 +20,19 @@ class Project(Base):
     """Proyecto. Sus horas estimadas son siempre la suma de las de sus tareas."""
 
     __tablename__ = "projects"
+    __table_args__ = (
+        # Sin nombres repetidos, ignorando mayúsculas.
+        Index("uq_projects_nombre_lower", text("lower(nombre)"), unique=True),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     nombre: Mapped[str] = mapped_column(String(120))
     cliente_departamento: Mapped[str] = mapped_column(String(120))
     activo: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
 
-    tasks: Mapped[list["Task"]] = relationship(back_populates="project")
+    tasks: Mapped[list["Task"]] = relationship(
+        back_populates="project", order_by="Task.id"
+    )
 
 
 class Task(Base):
@@ -35,6 +43,13 @@ class Task(Base):
         CheckConstraint("horas_estimadas >= 0", name="horas_estimadas_no_negativas"),
         # Permite que time_entries exija que la tarea sea del proyecto indicado.
         UniqueConstraint("id", "project_id"),
+        # Dentro de un proyecto no se repite el nombre de tarea (sin mayúsculas).
+        Index(
+            "uq_tasks_project_id_nombre_lower",
+            "project_id",
+            text("lower(nombre)"),
+            unique=True,
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

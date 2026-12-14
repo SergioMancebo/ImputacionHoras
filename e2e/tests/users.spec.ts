@@ -25,7 +25,7 @@ test("el admin da de alta un empleado, que entra sin acceso a lo de admin", asyn
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
   await login(page, email, "empleado-pass-1");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hola, Empleado E2E");
-  await expect(page.getByText("7.5 h")).toBeVisible();
+  await expect(page.getByText("7,5 h")).toBeVisible();
   await expect(page.getByRole("link", { name: "Usuarios" })).toHaveCount(0);
 
   await page.goto("/admin/usuarios");
@@ -47,6 +47,9 @@ test("un empleado desactivado por el admin ya no puede entrar", async ({ page })
   await row.getByLabel("Estado").selectOption("false");
   await row.getByRole("button", { name: "Guardar" }).click();
   await expect(row.getByRole("status")).toHaveText("Cambios guardados");
+  await expect(row.getByLabel("Estado")).toHaveValue("false");
+  await page.reload();
+  await expect(page.getByRole("row", { name: email }).getByLabel("Estado")).toHaveValue("false");
 
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
   await login(page, email, "baja-pass-1");

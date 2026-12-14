@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { AuthedPage, PageLoading } from "@/components/authed-page";
+import { formatHours } from "@/lib/format";
 
 export default function HomePage() {
   return (
@@ -10,7 +11,7 @@ export default function HomePage() {
           <>
             <h1>Hola, {user.nombre}</h1>
             <p>
-              Tu jornada es de <strong>{Number(user.jornada_diaria)} h</strong> al día.
+              Tu jornada es de <strong>{formatHours(user.jornada_diaria)}</strong> al día.
               Aquí verás tu semana de imputaciones.
             </p>
           </>

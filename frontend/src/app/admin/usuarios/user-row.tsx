@@ -1,17 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
-
-import type { FormState, User } from "@/lib/types";
+import { FormMessages } from "@/components/form-messages";
+import { useEditAction } from "@/components/use-edit-action";
+import type { User } from "@/lib/types";
 
 import { updateUserAction } from "./actions";
 
 /** Una fila editable. El admin no puede quitarse el rol ni desactivarse a sí mismo. */
 export function UserRow({ user, isSelf }: { user: User; isSelf: boolean }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(
-    updateUserAction.bind(null, user.id),
-    {},
-  );
+  const { state, onSubmit, pending } = useEditAction(updateUserAction.bind(null, user.id));
   const formId = `usuario-${user.id}`;
 
   return (
@@ -61,21 +58,12 @@ export function UserRow({ user, isSelf }: { user: User; isSelf: boolean }) {
         />
       </td>
       <td>
-        <form id={formId} action={action}>
+        <form id={formId} onSubmit={onSubmit}>
           <button type="submit" disabled={pending}>
             Guardar
           </button>
         </form>
-        {state.error && (
-          <p role="alert" className="error">
-            {state.error}
-          </p>
-        )}
-        {state.ok && (
-          <p role="status" className="ok">
-            {state.ok}
-          </p>
-        )}
+        <FormMessages state={state} />
       </td>
     </tr>
   );
