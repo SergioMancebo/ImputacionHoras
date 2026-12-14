@@ -69,3 +69,51 @@ export type CatalogProject = {
   cliente_departamento: string;
   tasks: { id: number; nombre: string }[];
 };
+
+export type SubmittedWeek = {
+  user_id: number;
+  user_nombre: string;
+  user_email: string;
+  week_start: string;
+  submitted_at: string | null;
+  total: string;
+};
+
+export type TaskHours = {
+  task_id: number;
+  task_nombre: string;
+  task_activo: boolean;
+  hours: string;
+};
+
+export type ProjectHours = {
+  project_id: number;
+  project_nombre: string;
+  project_activo: boolean;
+  hours: string;
+  tasks: TaskHours[];
+};
+
+export type WeekSummary = {
+  week_start: string;
+  week_end: string;
+  estado: WeekStatus;
+  submitted_at: string | null;
+  jornada_diaria: string;
+  /** Jornada diaria × 5. */
+  objetivo: string;
+  total: string;
+  projects: ProjectHours[];
+};
+
+export type MonthSummary = {
+  /** "AAAA-MM" */
+  month: string;
+  start: string;
+  end: string;
+  total: string;
+  total_enviado: string;
+  total_borrador: string;
+  weeks: { week_start: string; estado: WeekStatus; hours: string }[];
+  projects: ProjectHours[];
+};
