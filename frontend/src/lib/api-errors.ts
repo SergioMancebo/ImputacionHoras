@@ -5,6 +5,11 @@ const FIELD_LABELS: Record<string, string> = {
   rol: "Rol",
   jornada_diaria: "Jornada",
   activo: "Estado",
+  date: "Día",
+  hours: "Horas",
+  project_id: "Proyecto",
+  task_id: "Tarea",
+  description: "Descripción",
 };
 
 type ValidationItem = { loc?: (string | number)[]; msg?: string };

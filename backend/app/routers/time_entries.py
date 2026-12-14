@@ -30,9 +30,10 @@ def get_week(
     monday: date,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    today: date = Depends(today_local),
 ) -> WeekOut:
     try:
-        return service.get_week(db, user, monday)
+        return service.get_week(db, user, monday, today)
     except service.EntryError as exc:
         raise _http(exc) from exc
 

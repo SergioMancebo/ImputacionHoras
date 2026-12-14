@@ -183,7 +183,7 @@ def delete_entry(db: Session, user: User, entry_id: int) -> None:
     db.commit()
 
 
-def get_week(db: Session, user: User, monday: date) -> WeekOut:
+def get_week(db: Session, user: User, monday: date, today: date) -> WeekOut:
     if monday.weekday() != 0:
         raise InvalidEntryError("La semana se indica con su lunes (AAAA-MM-DD)")
     days = week_days(monday)
@@ -205,6 +205,7 @@ def get_week(db: Session, user: User, monday: date) -> WeekOut:
     week = _week(db, user.id, monday)
     return WeekOut(
         week_start=monday,
+        hoy=today,
         estado=week.estado if week else WeekStatus.DRAFT.value,
         submitted_at=week.submitted_at if week else None,
         jornada_diaria=user.jornada_diaria,

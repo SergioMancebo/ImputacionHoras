@@ -1,22 +1,30 @@
 import { Suspense } from "react";
 
 import { AuthedPage, PageLoading } from "@/components/authed-page";
+import { WeekView } from "@/components/week/week-view";
 import { formatHours } from "@/lib/format";
 
-export default function HomePage() {
+async function Home({ searchParams }: PageProps<"/">) {
+  const { semana } = await searchParams;
+  return (
+    <AuthedPage>
+      {(user) => (
+        <>
+          <h1>Hola, {user.nombre}</h1>
+          <p className="muted">
+            Tu jornada es de {formatHours(user.jornada_diaria)} al día.
+          </p>
+          <WeekView semana={semana} />
+        </>
+      )}
+    </AuthedPage>
+  );
+}
+
+export default function HomePage(props: PageProps<"/">) {
   return (
     <Suspense fallback={<PageLoading />}>
-      <AuthedPage>
-        {(user) => (
-          <>
-            <h1>Hola, {user.nombre}</h1>
-            <p>
-              Tu jornada es de <strong>{formatHours(user.jornada_diaria)}</strong> al día.
-              Aquí verás tu semana de imputaciones.
-            </p>
-          </>
-        )}
-      </AuthedPage>
+      <Home {...props} />
     </Suspense>
   );
 }

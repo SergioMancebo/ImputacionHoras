@@ -32,3 +32,40 @@ export type Project = {
   horas_estimadas_activas: string;
   tasks: Task[];
 };
+
+export type WeekStatus = "draft" | "submitted";
+
+export type TimeEntry = {
+  id: number;
+  date: string;
+  project_id: number;
+  project_nombre: string;
+  project_activo: boolean;
+  task_id: number;
+  task_nombre: string;
+  task_activo: boolean;
+  hours: string;
+  description: string;
+  created_at: string;
+};
+
+export type DayTotal = { date: string; total: string; supera_jornada: boolean };
+
+export type Week = {
+  week_start: string;
+  /** Hoy en la zona horaria de la empresa, según el backend. */
+  hoy: string;
+  estado: WeekStatus;
+  submitted_at: string | null;
+  jornada_diaria: string;
+  days: DayTotal[];
+  total: string;
+  entries: TimeEntry[];
+};
+
+export type CatalogProject = {
+  id: number;
+  nombre: string;
+  cliente_departamento: string;
+  tasks: { id: number; nombre: string }[];
+};

@@ -195,3 +195,137 @@ details summary {
   cursor: pointer;
   margin-bottom: 0.5rem;
 }
+
+/* ---- Vista semanal ---- */
+button.secondary {
+  background: #fff;
+  color: var(--accent);
+}
+
+button.danger {
+  background: var(--error);
+  border-color: var(--error);
+}
+
+.week-nav h2 {
+  margin-bottom: 0.5rem;
+}
+
+.week-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+
+.jump {
+  display: flex;
+  gap: 0.5rem;
+  align-items: end;
+}
+
+.badge.draft {
+  background: #e0e7ff;
+}
+
+.badge.submitted {
+  background: #dcfce7;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.5rem;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.75rem;
+}
+
+.day {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--border);
+  border-radius: 6px;
+  padding: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.9rem;
+}
+
+.day-name {
+  text-transform: capitalize;
+}
+
+.day.parcial {
+  border-left-color: #f59e0b;
+}
+
+.day.completo {
+  border-left-color: var(--ok);
+}
+
+.day.excedido,
+.week-total.excedido {
+  border-left-color: var(--error);
+  background: #fef2f2;
+}
+
+.day.excedido .day-status,
+.warn {
+  color: var(--error);
+  font-weight: 600;
+}
+
+.week-total {
+  padding: 0.5rem;
+  border-radius: 6px;
+}
+
+.notice {
+  background: #f9fafb;
+}
+
+.entry-form .wide {
+  grid-column: span 2;
+}
+
+.day-heading {
+  text-transform: capitalize;
+  margin: 0.5rem 0;
+  font-size: 1rem;
+}
+
+.entries {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: 2fr 0.6fr 2fr auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.entry.editing {
+  display: block;
+}
+
+.entry-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.entry .error {
+  grid-column: 1 / -1;
+}
+
+.inactive-tag {
+  margin-left: 0.5rem;
+  background: #fde68a;
+}
