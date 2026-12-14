@@ -17,6 +17,17 @@ class Settings(BaseSettings):
     test_database_url: str = ""
     cors_origins: str = "http://localhost:3000"
 
+    jwt_secret: str
+    jwt_expire_minutes: int = 480
+
+    # Primer administrador: se crea al arrancar si no hay ningún admin.
+    admin_email: str = ""
+    admin_password: str = ""
+    admin_name: str = "Administrador"
+
+    # Contraseña de los empleados de prueba que crea `python -m app.seed`.
+    seed_password: str = ""
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
