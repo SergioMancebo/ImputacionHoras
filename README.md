@@ -1,36 +1,91 @@
-# Plantilla del curso de vibecoding
+# Imputación de horas
 
-Este repositorio es el punto de partida de tu proyecto. No trae código de aplicación, sino las instrucciones para que tu agente (Claude Code u OpenCode) trabaje con orden. Sirve para una página HTML, una app de Streamlit en Python u otra cosa.
+Aplicación web interna para registrar e imputar horas de trabajo a proyectos y tareas. Qué hace la app: `docs/project-info.md`. Qué falta por hacer: `PLAN.md`. Normas de trabajo del agente: `AGENTS.md`.
 
-## Cómo empezar
+## Piezas
 
-1. Pulsa **Use this template** en GitHub y clona tu nuevo repositorio.
-2. Rellena `docs/project-info.md`.
-3. Copia `.env.example` a `.env` (`cp .env.example .env`; en Windows, `copy .env.example .env`).
-4. Abre Claude Code u OpenCode en la carpeta.
+- `docker-compose.yml`: solo **PostgreSQL** (volumen `pgdata` y `healthcheck`).
+- `backend/`: API con **FastAPI**, SQLAlchemy 2 y migraciones con **Alembic**. Se ejecuta en local.
+- `frontend/`: **Next.js** + TypeScript (App Router). Se ejecuta en local.
+- `e2e/`: pruebas de extremo a extremo con **Playwright**.
 
-## Qué hace cada archivo
+## Requisitos
 
-- `AGENTS.md`: las normas de trabajo del agente.
-- `CLAUDE.md`: hace que Claude Code lea `AGENTS.md`.
-- `PLAN.md`: las fases del proyecto y lo que falta por hacer.
-- `README.md`: esta guía.
-- `.env.example`: los nombres de las claves, sin valores.
-- `.gitignore`: lo que git no debe subir, como `.env`.
-- `docs/project-info.md`: la descripción de tu app.
-- `e2e/README.md`: dónde van los tests de extremo a extremo.
+Docker Desktop, Python 3.12 o superior y Node.js 20 o superior.
 
-## Los dos archivos de contexto
+## Cómo arrancar (PowerShell, desde la raíz del repo)
 
-- `docs/project-info.md` dice **qué es la app** y cambia en cada proyecto.
-- `AGENTS.md` dice **cómo se trabaja** y es igual en todos.
+1. Configuración (solo la primera vez). Copia `.env.example` a `.env` y rellena los valores:
 
-## Primer prompt sugerido
+   ```powershell
+   Copy-Item .env.example .env
+   ```
 
-> Lee AGENTS.md, docs/project-info.md y PLAN.md, y propón el plan para la Fase 0. No escribas código todavía.
+2. Base de datos:
+
+   ```powershell
+   docker compose up -d --wait
+   ```
+
+3. Backend (la primera vez, crea el entorno e instala las dependencias):
+
+   ```powershell
+   cd backend
+   python -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+   .\.venv\Scripts\alembic.exe upgrade head
+   .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+   ```
+
+   Comprobación: <http://localhost:8000/health> devuelve `{"status":"ok","database":"ok"}`.
+
+4. Frontend (en otra terminal):
+
+   ```powershell
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+   Abre <http://localhost:3000>.
+
+## Cómo se prueba
+
+Backend (necesita Postgres levantado; las pruebas usan su propia BD, `<POSTGRES_DB>_test`, que se crea y migra sola):
+
+```powershell
+cd backend
+.\.venv\Scripts\ruff.exe check .
+.\.venv\Scripts\ruff.exe format --check .
+.\.venv\Scripts\python.exe -m pytest
+```
+
+Frontend:
+
+```powershell
+cd frontend
+npm run lint
+```
+
+De extremo a extremo (arranca el frontend solo si no está ya levantado):
+
+```powershell
+cd e2e
+npm install
+npx playwright install chromium
+npx playwright test
+```
+
+## Migraciones
+
+Tras cambiar los modelos de `backend/app/models/`:
+
+```powershell
+cd backend
+.\.venv\Scripts\alembic.exe revision --autogenerate -m "descripcion del cambio"
+.\.venv\Scripts\alembic.exe upgrade head
+```
 
 ## Recuerda
 
-El push lo haces tú, después de revisar con `git status` que `.env` no aparece.
-
-Si usas GitHub, instala `gh` y haz `gh auth login` una vez. Así el agente podrá abrir pull requests, siempre pidiéndote permiso antes.
+`.env` nunca se sube a git. El push lo haces tú, después de revisar con `git status` que `.env` no aparece.

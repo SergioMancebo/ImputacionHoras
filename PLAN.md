@@ -28,10 +28,10 @@ Cada fase termina con sus pruebas automáticas pasando (`pytest`, `ruff`, `eslin
 **Objetivo:** las tres piezas funcionan juntas: Postgres en Docker, backend con el modelo de datos migrado y frontend con su primera pantalla.
 
 **Tareas:**
-- [ ] Estructura `backend/`, `frontend/`, `e2e/`, `docker-compose.yml` (Postgres) y `.env.example`.
-- [ ] Modelos SQLAlchemy completos y migración inicial de Alembic aplicada.
-- [ ] Endpoint `/health` que verifica la conexión real a Postgres.
-- [ ] Pantalla inicial en Next.js con el título «Imputación de horas».
+- [x] Estructura `backend/`, `frontend/`, `e2e/`, `docker-compose.yml` (Postgres) y `.env.example`.
+- [x] Modelos SQLAlchemy completos y migración inicial de Alembic aplicada.
+- [x] Endpoint `/health` que verifica la conexión real a Postgres.
+- [x] Pantalla inicial en Next.js con el título «Imputación de horas».
 
 **Pruebas:**
 - `pytest` valida `/health` contra Postgres.
@@ -39,6 +39,8 @@ Cada fase termina con sus pruebas automáticas pasando (`pytest`, `ruff`, `eslin
 - `ruff` y `eslint` pasan sin errores.
 
 **Hecho cuando:** Postgres arranca con Docker, la migración se aplica, `/health` responde OK, la página muestra el título y todas las pruebas pasan.
+
+**Estado:** ✅ cerrada el 2026-12-14. `ruff` y `eslint` sin errores ni avisos, 13 pruebas de `pytest` y 1 de `playwright` en verde.
 
 ## Fase 1 · Autenticación, primer admin y gestión de usuarios
 

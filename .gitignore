@@ -9,3 +9,8 @@ venv/
 test-results/
 playwright-report/
 .streamlit/secrets.toml
+.next/
+out/
+.pytest_cache/
+.ruff_cache/
+*.tsbuildinfo
