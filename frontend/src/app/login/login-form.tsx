@@ -3,17 +3,24 @@
 import { useActionState } from "react";
 
 import { loginAction } from "@/app/actions";
-import type { FormState } from "@/lib/types";
+import type { LoginState } from "@/lib/types";
 
 export function LoginForm({ next }: { next: string }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(loginAction, {});
+  const [state, action, pending] = useActionState<LoginState, FormData>(loginAction, {});
 
   return (
     <form action={action} className="card stack">
       <input type="hidden" name="next" value={next} />
       <label>
         Email
-        <input name="email" type="email" autoComplete="username" required autoFocus />
+        <input
+          name="email"
+          type="email"
+          autoComplete="username"
+          defaultValue={state.email}
+          required
+          autoFocus
+        />
       </label>
       <label>
         Contraseña

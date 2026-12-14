@@ -17,24 +17,26 @@ async function UsersTable({ me }: { me: User }) {
     );
   }
   return (
-    <table className="table">
-      <thead>
-        <tr>
-          <th>Nombre</th>
-          <th>Email</th>
-          <th>Rol</th>
-          <th>Jornada (h)</th>
-          <th>Estado</th>
-          <th>Nueva contraseña</th>
-          <th />
-        </tr>
-      </thead>
-      <tbody>
-        {result.data.map((user) => (
-          <UserRow key={user.id} user={user} isSelf={user.id === me.id} />
-        ))}
-      </tbody>
-    </table>
+    <div className="table-scroll">
+      <table className="table" aria-label="Usuarios">
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Email</th>
+            <th>Rol</th>
+            <th>Jornada (h)</th>
+            <th>Estado</th>
+            <th>Nueva contraseña</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {result.data.map((user) => (
+            <UserRow key={user.id} user={user} isSelf={user.id === me.id} />
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

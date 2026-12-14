@@ -13,6 +13,8 @@ export type User = {
 /** Estado que devuelven las Server Actions de los formularios. */
 export type FormState = { error?: string; ok?: string };
 
+export type LoginState = FormState & { email?: string };
+
 export type Task = {
   id: number;
   project_id: number;

@@ -40,38 +40,40 @@ export function EntriesTable({
       {data.entries.length === 0 ? (
         <p className="muted">No hay imputaciones con estos filtros.</p>
       ) : (
-        <table className="table" aria-label="Listado de imputaciones">
-          <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Usuario</th>
-              <th>Proyecto</th>
-              <th>Tarea</th>
-              <th className="num">Horas</th>
-              <th>Descripción</th>
-              <th>Semana</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.entries.map((e) => (
-              <tr key={e.id}>
-                <td>{DATE.format(new Date(`${e.date}T00:00:00Z`))}</td>
-                <td>{e.user_nombre}</td>
-                <td>
-                  {e.project_nombre}
-                  <br />
-                  <span className="muted">{e.cliente_departamento}</span>
-                </td>
-                <td>{e.task_nombre}</td>
-                <td className="num">{hours2(e.hours)}</td>
-                <td>{e.description}</td>
-                <td>
-                  <span className={`badge ${e.estado}`}>{ESTADO_TEXT[e.estado]}</span>
-                </td>
+        <div className="table-scroll">
+          <table className="table" aria-label="Listado de imputaciones">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Usuario</th>
+                <th>Proyecto</th>
+                <th>Tarea</th>
+                <th className="num">Horas</th>
+                <th>Descripción</th>
+                <th>Semana</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {data.entries.map((e) => (
+                <tr key={e.id}>
+                  <td>{DATE.format(new Date(`${e.date}T00:00:00Z`))}</td>
+                  <td>{e.user_nombre}</td>
+                  <td>
+                    {e.project_nombre}
+                    <br />
+                    <span className="muted">{e.cliente_departamento}</span>
+                  </td>
+                  <td>{e.task_nombre}</td>
+                  <td className="num">{hours2(e.hours)}</td>
+                  <td>{e.description}</td>
+                  <td>
+                    <span className={`badge ${e.estado}`}>{ESTADO_TEXT[e.estado]}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {pages > 1 && (
         <nav aria-label="Páginas" className="week-links">

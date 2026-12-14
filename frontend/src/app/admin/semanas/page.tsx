@@ -97,51 +97,53 @@ async function Weeks({ params }: { params: Promise<Record<string, unknown>> }) {
       {weeks.data.length === 0 ? (
         <p className="muted">No hay semanas con estos filtros.</p>
       ) : (
-        <table className="table" aria-label="Semanas del equipo">
-          <thead>
-            <tr>
-              <th>Usuario</th>
-              <th>Semana</th>
-              <th>Estado</th>
-              <th className="num">Horas / jornada</th>
-              <th>Enviada</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {weeks.data.map((week) => {
-              const below = Number(week.total) < Number(week.objetivo);
-              return (
-                <tr
-                  key={`${week.user_id}-${week.week_start}`}
-                  aria-label={`${week.user_nombre}, semana del ${week.week_start}`}
-                >
-                  <td>
-                    {week.user_nombre}
-                    {!week.user_activo && <span className="badge inactive-tag">desactivado</span>}
-                    <br />
-                    <span className="muted">{week.user_email}</span>
-                  </td>
-                  <td className="capitalize">
-                    {dayLabel(week.week_start)} – {dayLabel(addDays(week.week_start, 6))}
-                  </td>
-                  <td>
-                    <span className={`badge ${week.estado}`}>{ESTADO_TEXT[week.estado]}</span>
-                  </td>
-                  <td className={below ? "num warn-soft" : "num"}>
-                    {hoursVsTarget(week.total, week.objetivo)}
-                  </td>
-                  <td>
-                    <SentBy week={week} />
-                  </td>
-                  <td>
-                    <WeekAction week={week} />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="table" aria-label="Semanas del equipo">
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Semana</th>
+                <th>Estado</th>
+                <th className="num">Horas / jornada</th>
+                <th>Enviada</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {weeks.data.map((week) => {
+                const below = Number(week.total) < Number(week.objetivo);
+                return (
+                  <tr
+                    key={`${week.user_id}-${week.week_start}`}
+                    aria-label={`${week.user_nombre}, semana del ${week.week_start}`}
+                  >
+                    <td>
+                      {week.user_nombre}
+                      {!week.user_activo && <span className="badge inactive-tag">desactivado</span>}
+                      <br />
+                      <span className="muted">{week.user_email}</span>
+                    </td>
+                    <td className="capitalize">
+                      {dayLabel(week.week_start)} – {dayLabel(addDays(week.week_start, 6))}
+                    </td>
+                    <td>
+                      <span className={`badge ${week.estado}`}>{ESTADO_TEXT[week.estado]}</span>
+                    </td>
+                    <td className={below ? "num warn-soft" : "num"}>
+                      {hoursVsTarget(week.total, week.objetivo)}
+                    </td>
+                    <td>
+                      <SentBy week={week} />
+                    </td>
+                    <td>
+                      <WeekAction week={week} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </>
   );
