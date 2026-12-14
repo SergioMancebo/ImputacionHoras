@@ -66,14 +66,22 @@ Cada fase termina con sus pruebas automáticas pasando (`pytest`, `ruff`, `eslin
 **Objetivo:** el admin mantiene el catálogo donde se imputa.
 
 **Tareas:**
-- [ ] API y pantallas de admin para crear, editar y activar/desactivar proyectos y sus tareas, con horas estimadas por tarea.
-- [ ] Total estimado del proyecto mostrado como suma de sus tareas.
+- [x] API y pantallas de admin para crear, editar y activar/desactivar proyectos y sus tareas, con horas estimadas por tarea.
+- [x] Total estimado del proyecto mostrado como suma de sus tareas.
 
 **Pruebas:**
 - `pytest`: cálculo de la suma de horas estimadas y que cada tarea pertenece solo a su proyecto.
 - `playwright`: crear un proyecto con dos tareas y desactivar una.
 
 **Hecho cuando:** el admin gestiona proyectos y tareas, y el total estimado cuadra.
+
+**Decisiones:**
+- El total estimado del proyecto incluye las tareas inactivas, porque el trabajo estimado no desaparece al desactivarlas. Si hay inactivas, se muestra aparte el total de las activas.
+- Nombres sin repetir, sin distinguir mayúsculas: no hay dos proyectos con el mismo nombre ni dos tareas con el mismo nombre dentro de un proyecto. En proyectos distintos sí se puede repetir el nombre de una tarea. Lo impiden la API (409) y un índice único en la BD.
+- Una tarea no puede cambiar de proyecto: la API rechaza `project_id` al editar (422).
+- `GET /catalog` (cualquier usuario con sesión) devuelve solo los proyectos activos con sus tareas activas, para los desplegables de la Fase 3.
+
+**Estado:** ✅ cerrada el 2026-12-14. `ruff` y `eslint` sin errores ni avisos, 80 pruebas de `pytest`, 12 unitarias del frontend, `npm run build` correcto y 10 de `playwright` en verde.
 
 ## Fase 3A · API de imputación de horas
 
