@@ -44,6 +44,8 @@ class WeeklySubmission(Base):
         String(20), default=WeekStatus.DRAFT, server_default=WeekStatus.DRAFT.value
     )
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Quién la envió: el propio usuario o un admin en su nombre. Vacío en borrador.
+    submitted_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
 
 
 class TimeEntry(Base):

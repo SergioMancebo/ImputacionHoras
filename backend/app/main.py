@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db, get_engine
-from app.routers import auth, catalog, time_entries, users, weeks
+from app.routers import admin, auth, catalog, time_entries, users, weeks
 from app.services.users import ensure_first_admin
 
 log = logging.getLogger(__name__)
@@ -53,6 +53,7 @@ app.include_router(users.router)
 app.include_router(catalog.router)
 app.include_router(time_entries.router)
 app.include_router(weeks.router)
+app.include_router(admin.router)
 
 
 @app.get("/health")

@@ -23,9 +23,10 @@ Unos 100 usuarios como máximo. La interfaz está solo en español.
 - Dar de alta usuarios, editarlos (nombre, email, rol, jornada) y activarlos o desactivarlos. No hay registro público.
 - Crear y editar proyectos y sus tareas (con horas estimadas por tarea), y activarlos o desactivarlos.
 - Ver las horas de todo el equipo, con filtros por fechas, usuario, proyecto y tarea.
+- Ver las semanas pendientes de enviar de todo el equipo (con sus horas frente a la jornada semanal) y enviarlas en nombre de un empleado.
 - Devolver a borrador una semana enviada para que el empleado la corrija.
 - Ver las horas consumidas frente a las estimadas, por proyecto y desglosadas por tarea.
-- Exportar a CSV y XLSX con los mismos filtros.
+- Exportar a CSV y XLSX con los mismos filtros (fecha, usuario, email, proyecto, cliente/departamento, tarea, horas, descripción y estado de la semana).
 
 **Reglas de negocio**
 - Cada imputación va obligatoriamente a un **proyecto + tarea**. Cada tarea pertenece a un único proyecto (relación 1 a N; no se comparten).
@@ -33,7 +34,7 @@ Unos 100 usuarios como máximo. La interfaz está solo en español.
 - Las horas van en tramos de **0,25 h**, mayores que 0. El total de un día no puede pasar de **24 h**.
 - Si el total del día supera la jornada del usuario, se avisa, pero se permite guardar.
 - No se pueden imputar fechas futuras.
-- Envío **por semana**: hasta que se envía, los registros son un borrador editable. Al enviarla, el empleado ya no puede editarlos ni borrarlos. Solo un administrador puede devolverla a borrador.
+- Envío **por semana**: hasta que se envía, los registros son un borrador editable. Al enviarla, el empleado ya no puede editarlos ni borrarlos. La envía el propio usuario o un administrador en su nombre, y solo un administrador puede devolverla a borrador.
 - Cada usuario tiene su **jornada diaria** (8 h por defecto). No hay calendario de festivos en la primera versión.
 - El resumen semanal va de lunes a domingo. El mensual suma todas las imputaciones del mes, estén en borrador o enviadas.
 - Las horas estimadas de un proyecto son la suma de las de sus tareas.
@@ -70,7 +71,7 @@ Unos 100 usuarios como máximo. La interfaz está solo en español.
 - **Proyectos:** nombre, cliente o departamento, estado (activo / inactivo). Sus horas estimadas se calculan sumando las de sus tareas.
 - **Tareas:** proyecto al que pertenecen, nombre, horas estimadas, estado (activa / inactiva).
 - **Imputaciones:** usuario, proyecto, tarea, fecha, horas (por ejemplo 2,5) y descripción.
-- **Semanas enviadas:** usuario, semana, estado (borrador / enviada) y fecha de envío.
+- **Semanas enviadas:** usuario, semana, estado (borrador / enviada), fecha de envío y quién la envió (el usuario o un administrador).
 
 Los datos de prueba son siempre inventados. Nunca datos reales de empleados en el código ni en git.
 

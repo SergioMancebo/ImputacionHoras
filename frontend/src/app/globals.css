@@ -371,3 +371,28 @@ button.danger {
 .summary-table .task-row td:first-child {
   padding-left: 1.5rem;
 }
+
+.warn-soft {
+  color: #b45309;
+}
+
+.confirm p {
+  margin: 0 0 0.4rem;
+}
+
+.totals-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.downloads {
+  display: flex;
+  gap: 1rem;
+}
+
+.consumption {
+  margin-top: 2rem;
+}

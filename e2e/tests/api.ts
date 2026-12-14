@@ -44,8 +44,9 @@ export async function createEmployee(
   admin: string,
   email: string,
   password: string,
+  nombre = "Empleado Semana",
 ): Promise<{ id: number }> {
-  return call(request, "post", "/users", admin, { nombre: "Empleado Semana", email, password });
+  return call(request, "post", "/users", admin, { nombre, email, password });
 }
 
 export async function createProject(
@@ -79,9 +80,9 @@ export async function setTaskActive(
 export async function createEntry(
   request: APIRequestContext,
   token: string,
-  entry: { date: string; project_id: number; task_id: number; hours: string },
+  entry: { date: string; project_id: number; task_id: number; hours: string; description?: string },
 ) {
-  return call(request, "post", "/time-entries", token, { ...entry, description: "" });
+  return call(request, "post", "/time-entries", token, { description: "", ...entry });
 }
 
 export async function submitWeek(request: APIRequestContext, token: string, monday: string) {

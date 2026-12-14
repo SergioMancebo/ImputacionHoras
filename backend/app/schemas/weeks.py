@@ -11,17 +11,24 @@ class WeekStateOut(BaseModel):
     week_start: date
     estado: str
     submitted_at: datetime | None
+    submitted_by_id: int | None
 
 
-class SubmittedWeekOut(BaseModel):
-    """Una semana enviada, para la lista del admin."""
+class AdminWeekOut(BaseModel):
+    """Una semana de un usuario en la lista del admin: enviada o pendiente."""
 
     user_id: int
     user_nombre: str
     user_email: str
+    user_activo: bool
     week_start: date
+    estado: str
     submitted_at: datetime | None
+    submitted_by_id: int | None
+    submitted_by_nombre: str | None
     total: Decimal
+    # Jornada semanal esperada: jornada diaria × 5.
+    objetivo: Decimal
 
 
 class TaskHours(BaseModel):
