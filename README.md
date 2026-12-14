@@ -38,6 +38,13 @@ Docker Desktop, Python 3.12 o superior y Node.js 20 o superior.
    ```
 
    Comprobación: <http://localhost:8000/health> devuelve `{"status":"ok","database":"ok"}`.
+   Al arrancar, si no hay ningún admin, se crea con `ADMIN_EMAIL` y `ADMIN_PASSWORD` de `.env`.
+
+   Datos de prueba (opcional; se puede lanzar varias veces sin duplicar nada). Crea 3 proyectos con sus tareas y 2 empleados (`ana@example.com` y `luis@example.com`, contraseña `SEED_PASSWORD` de `.env`):
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m app.seed
+   ```
 
 4. Frontend (en otra terminal):
 
@@ -47,7 +54,7 @@ Docker Desktop, Python 3.12 o superior y Node.js 20 o superior.
    npm run dev
    ```
 
-   Abre <http://localhost:3000>.
+   Abre <http://localhost:3000> y entra con el admin de `.env`. El navegador solo habla con Next.js: el token del backend va en una cookie `HttpOnly` y Next.js llama al backend desde el servidor (`API_URL`).
 
 ## Cómo se prueba
 
@@ -60,14 +67,16 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-Frontend:
+Frontend (linter, pruebas unitarias con el runner de Node y compilación):
 
 ```powershell
 cd frontend
 npm run lint
+npm test
+npm run build
 ```
 
-De extremo a extremo (arranca el frontend solo si no está ya levantado):
+De extremo a extremo. Playwright levanta su propio entorno, separado del de desarrollo: backend en el puerto 8100 contra la BD `<POSTGRES_DB>_e2e` (se borra y se migra en cada ejecución) y frontend compilado en el 3100. Solo necesita Postgres levantado:
 
 ```powershell
 cd e2e

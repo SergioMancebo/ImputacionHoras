@@ -47,17 +47,19 @@ Cada fase termina con sus pruebas automáticas pasando (`pytest`, `ruff`, `eslin
 **Objetivo:** solo entran usuarios dados de alta, y cada rol ve lo suyo.
 
 **Tareas:**
-- [ ] Creación automática del primer admin desde `.env`.
-- [ ] Endpoint de login (JWT) y middleware de roles (`admin` / `employee`).
-- [ ] Protección de rutas en Next.js.
-- [ ] API y pantalla de gestión de usuarios (solo admin): crear, editar rol y jornada diaria, activar/desactivar.
-- [ ] Script `seed`.
+- [x] Creación automática del primer admin desde `.env`.
+- [x] Endpoint de login (JWT) y middleware de roles (`admin` / `employee`).
+- [x] Protección de rutas en Next.js.
+- [x] API y pantalla de gestión de usuarios (solo admin): crear, editar rol y jornada diaria, activar/desactivar.
+- [x] Script `seed`.
 
 **Pruebas:**
 - `pytest`: login válido e inválido, creación del admin desde `.env` y permisos por rol.
 - `playwright`: flujo de login y alta de un empleado desde el panel admin.
 
 **Hecho cuando:** el admin entra, da de alta un empleado, ese empleado entra y no accede a lo de admin.
+
+**Estado:** ✅ cerrada el 2026-12-14. `ruff` y `eslint` sin errores ni avisos, 54 pruebas de `pytest`, 8 unitarias del frontend (`npm test`), `npm run build` correcto y 7 de `playwright` en verde.
 
 ## Fase 2 · Catálogo de proyectos y tareas
 

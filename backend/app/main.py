@@ -1,5 +1,9 @@
 """Punto de entrada de la API: `uvicorn app.main:app --reload`."""
 
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -8,9 +12,33 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.db import get_db
+from app.db import get_db, get_engine
+from app.routers import auth, users
+from app.services.users import ensure_first_admin
 
-app = FastAPI(title="Imputación de horas")
+log = logging.getLogger(__name__)
+
+
+def bootstrap_admin() -> None:
+    """Crea el primer admin desde .env. Si la BD no responde, la API arranca
+    igualmente y /health lo indica."""
+    settings = get_settings()
+    try:
+        with Session(get_engine()) as db:
+            ensure_first_admin(
+                db, settings.admin_email, settings.admin_password, settings.admin_name
+            )
+    except SQLAlchemyError:
+        log.exception("No se ha podido comprobar el primer admin")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    bootstrap_admin()
+    yield
+
+
+app = FastAPI(title="Imputación de horas", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -19,6 +47,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(auth.router)
+app.include_router(users.router)
 
 
 @app.get("/health")

@@ -1,27 +1,19 @@
 """Las pruebas usan una BD Postgres propia (por defecto `<POSTGRES_DB>_test`).
 
-Se crea si no existe y se le aplican las migraciones de Alembic antes de empezar.
+Se crea si no existe, se le aplican las migraciones y se vacía antes de cada
+prueba. Las claves de pruebas se fijan aquí, sin depender de los valores de .env.
 """
 
+import os
 from collections.abc import Iterator
-from pathlib import Path
 
-import pytest
-from alembic import command
-from alembic.config import Config
-from fastapi.testclient import TestClient
-from sqlalchemy import Engine, make_url, text
-from sqlalchemy.orm import Session
+from sqlalchemy import make_url
 
-from app.config import get_settings
-from app.db import get_db, make_engine
-from app.main import app
-
-BACKEND_DIR = Path(__file__).resolve().parents[1]
+from app.config import Settings
 
 
-def resolve_test_database_url() -> str:
-    settings = get_settings()
+def _resolve_test_database_url() -> str:
+    settings = Settings()
     if settings.test_database_url:
         return settings.test_database_url
     url = make_url(settings.database_url)
@@ -30,52 +22,76 @@ def resolve_test_database_url() -> str:
     )
 
 
-def ensure_database_exists(url: str) -> None:
-    target = make_url(url)
-    admin = make_engine(
-        target.set(database="postgres").render_as_string(hide_password=False)
-    )
-    with admin.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-        exists = conn.execute(
-            text("SELECT 1 FROM pg_database WHERE datname = :n"),
-            {"n": target.database},
-        ).scalar()
-        if not exists:
-            conn.execute(text(f'CREATE DATABASE "{target.database}"'))
-    admin.dispose()
+# Antes de importar la app: la app entera (incluido el arranque) usa la BD de pruebas.
+TEST_DATABASE_URL = _resolve_test_database_url()
+os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+os.environ["JWT_SECRET"] = "clave-de-pruebas-" + "x" * 48
+os.environ["JWT_EXPIRE_MINUTES"] = "60"
+os.environ["ADMIN_EMAIL"] = "admin-test@example.com"
+os.environ["ADMIN_PASSWORD"] = "admin-test-pass"
+os.environ["SEED_PASSWORD"] = "seed-test-pass"
 
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import Engine, text  # noqa: E402
 
-def alembic_config(url: str) -> Config:
-    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
-    cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
-    cfg.attributes["database_url"] = url
-    cfg.attributes["configure_logger"] = False
-    return cfg
+from app.config import get_settings  # noqa: E402
+from app.db import get_engine  # noqa: E402
+from app.db_admin import ensure_database_exists, migrate  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import Base  # noqa: E402
 
-
-@pytest.fixture(scope="session")
-def db_url() -> str:
-    url = resolve_test_database_url()
-    assert make_url(url).database != make_url(get_settings().database_url).database
-    ensure_database_exists(url)
-    command.upgrade(alembic_config(url), "head")
-    return url
+ADMIN_EMAIL = os.environ["ADMIN_EMAIL"]
+ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
 
 
 @pytest.fixture(scope="session")
-def engine(db_url: str) -> Iterator[Engine]:
-    eng = make_engine(db_url)
+def engine() -> Iterator[Engine]:
+    get_settings.cache_clear()
+    get_engine.cache_clear()
+    settings = get_settings()
+    assert make_url(settings.database_url).database.endswith("_test")
+    ensure_database_exists(settings.database_url)
+    migrate(settings.database_url)
+    eng = get_engine()
     yield eng
     eng.dispose()
 
 
+@pytest.fixture(autouse=True)
+def clean_db(engine: Engine) -> None:
+    """Cada prueba empieza con las tablas vacías."""
+    tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
+    with engine.begin() as conn:
+        conn.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+
+
 @pytest.fixture
 def client(engine: Engine) -> Iterator[TestClient]:
-    def override_get_db() -> Iterator[Session]:
-        with Session(engine) as session:
-            yield session
-
-    app.dependency_overrides[get_db] = override_get_db
+    """Cliente HTTP. Al arrancar la app se crea el primer admin."""
     with TestClient(app) as c:
         yield c
-    app.dependency_overrides.clear()
+
+
+def login(client: TestClient, email: str, password: str) -> dict[str, str]:
+    response = client.post("/auth/login", json={"email": email, "password": password})
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+@pytest.fixture
+def admin_headers(client: TestClient) -> dict[str, str]:
+    return login(client, ADMIN_EMAIL, ADMIN_PASSWORD)
+
+
+@pytest.fixture
+def employee_headers(
+    client: TestClient, admin_headers: dict[str, str]
+) -> dict[str, str]:
+    response = client.post(
+        "/users",
+        headers=admin_headers,
+        json={"nombre": "Ana", "email": "ana@example.com", "password": "ana-pass-1"},
+    )
+    assert response.status_code == 201, response.text
+    return login(client, "ana@example.com", "ana-pass-1")
