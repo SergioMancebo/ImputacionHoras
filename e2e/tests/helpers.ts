@@ -19,3 +19,25 @@ export async function loginAsAdmin(page: Page) {
 export function uniqueEmail(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
 }
+
+/** Fechas ISO "AAAA-MM-DD" en la zona de la empresa, como hace la app. */
+export function todayIso(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: process.env.APP_TIMEZONE || "Europe/Madrid",
+  }).format(new Date());
+}
+
+export function addDays(iso: string, days: number): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+export function mondayOf(iso: string): string {
+  const weekday = (new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7;
+  return addDays(iso, -weekday);
+}
+
+export function uniqueName(prefix: string): string {
+  return `${prefix} ${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+}

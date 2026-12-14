@@ -63,6 +63,8 @@ class DayTotal(BaseModel):
 
 class WeekOut(BaseModel):
     week_start: date
+    # "Hoy" en la zona de la empresa, para que la interfaz bloquee días futuros.
+    hoy: date
     estado: str
     submitted_at: datetime | None
     jornada_diaria: Decimal

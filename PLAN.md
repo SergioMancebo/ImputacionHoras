@@ -116,13 +116,27 @@ Cada fase termina con sus pruebas automáticas pasando (`pytest`, `ruff`, `eslin
 **Objetivo:** el empleado imputa su día en menos de 30 segundos.
 
 **Tareas:**
-- [ ] Vista semanal (lunes a domingo) para imputar, editar y borrar horas por proyecto, tarea y descripción.
-- [ ] Indicador de jornada diaria y semanal frente a la jornada del usuario, con aviso no bloqueante si la supera.
+- [x] Vista semanal (lunes a domingo) para imputar, editar y borrar horas por proyecto, tarea y descripción.
+- [x] Indicador de jornada diaria y semanal frente a la jornada del usuario, con aviso no bloqueante si la supera.
 
 **Pruebas:**
 - `playwright`: imputar en varios días, verificar el contador de jornada y comprobar que las tareas inactivas no aparecen en el selector.
 
 **Hecho cuando:** un empleado imputa y corrige su semana desde la vista y los indicadores cuadran.
+
+**Decisiones:**
+- La vista semanal es la pantalla de inicio (`/`) para empleados y admin. La semana va en la URL (`/?semana=AAAA-MM-DD`); cualquier fecha lleva a su lunes, y una fecha que no vale lleva a la semana actual.
+- Navegación: semana anterior, semana actual (solo si no se está en ella), semana siguiente y «Ir a la fecha». Junto al título, el estado: `Borrador` o `Enviada`.
+- "Hoy" lo da el backend (`hoy` en `GET /weeks/{lunes}`, en `APP_TIMEZONE`), para que el navegador no decida qué días son futuros.
+- Alta rápida: proyecto, tarea, día, horas y descripción. Enter guarda. Tras guardar se quedan proyecto, tarea y día, y se vacían horas y descripción con el foco en horas. El día por defecto es hoy si está en la semana; si no, el lunes. Los días futuros salen desactivados y marcados «(futuro)».
+- Las semanas futuras se pueden ver, pero no muestran el formulario. Una semana enviada se ve en solo lectura, sin formulario ni botones. «Enviar semana» llega en la Fase 4.
+- El selector de alta usa `/catalog`, así que solo ofrece lo activo. Al editar, el par actual sigue en el selector aunque esté inactivo, marcado «(inactivo)». El registro lleva la etiqueta «inactivo».
+- El borrado se confirma dentro de la página («¿Borrar esta imputación?» → «Sí, borrar» / «No»).
+- Los errores 422 y 409 del backend se muestran en el formulario sin perder lo escrito.
+- Cada día muestra «6,50 / 8,00 h» y un texto de estado (Sin horas, Incompleto, Completo, ⚠ Supera la jornada; Fin de semana para sábado y domingo sin horas), además del color. El total semanal se compara con jornada × 5 y avisa si la supera. Los avisos no bloquean.
+- Todo pasa por server actions de Next con la cookie HttpOnly. La lógica (semanas, fechas, jornada, datos del formulario) está en `src/lib` con sus pruebas unitarias.
+
+**Estado:** ✅ cerrada el 2026-12-14. `ruff` y `eslint` sin errores ni avisos, 141 pruebas de `pytest`, 22 unitarias del frontend, `npm run build` correcto y 16 de `playwright` en verde (6 nuevas: varios días, editar y borrar, aviso de jornada, errores sin perder lo escrito, tareas inactivas, navegación y semana enviada).
 
 ## Fase 4 · Envío semanal y resúmenes
 

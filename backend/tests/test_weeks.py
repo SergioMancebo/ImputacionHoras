@@ -39,6 +39,7 @@ def test_semana_vacia_tiene_los_7_dias_a_cero_y_esta_en_borrador(
     assert response.status_code == 200
     body = response.json()
     assert body["estado"] == "draft"
+    assert body["hoy"] == TODAY.isoformat()
     assert body["submitted_at"] is None
     assert body["jornada_diaria"] == "8.00"
     assert [d["date"] for d in body["days"]] == [
@@ -145,5 +146,5 @@ def test_dos_altas_a_la_vez_no_se_pasan_del_tope(
 
         assert not worker.is_alive()
         assert [type(e) for e in errors] == [service.ConflictError]
-        week = service.get_week(db1, ana_1, MONDAY)
+        week = service.get_week(db1, ana_1, MONDAY, TODAY)
         assert week.total == Decimal("20.00")
