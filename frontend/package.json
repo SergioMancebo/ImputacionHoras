@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --env-file-if-exists=../.env node_modules/next/dist/bin/next dev",
+    "dev": "next dev",
     "build": "next build",
-    "start": "node --env-file-if-exists=../.env node_modules/next/dist/bin/next start",
+    "start": "next start",
     "lint": "eslint --max-warnings 0",
     "test": "node --test \"src/**/*.test.ts\""
   },
