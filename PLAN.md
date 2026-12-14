@@ -88,13 +88,28 @@ Cada fase termina con sus pruebas automáticas pasando (`pytest`, `ruff`, `eslin
 **Objetivo:** todas las reglas de imputación están blindadas en el backend.
 
 **Tareas:**
-- [ ] CRUD de `time_entries` y consulta semanal.
-- [ ] Validaciones: tramos de 0,25 h, tope de 24 h/día, sin fechas futuras, sin altas en proyectos o tareas inactivos y edición o borrado de registros previos en semanas abiertas.
+- [x] CRUD de `time_entries` y consulta semanal.
+- [x] Validaciones: tramos de 0,25 h, tope de 24 h/día, sin fechas futuras, sin altas en proyectos o tareas inactivos y edición o borrado de registros previos en semanas abiertas.
 
 **Pruebas:**
 - `pytest` cubre cada caso límite: 0,10 h falla, 24,25 h en un día falla, mañana falla, una tarea inactiva bloquea el alta pero permite editar y borrar un registro previo.
 
 **Hecho cuando:** toda la batería de casos límite pasa.
+
+**Endpoints** (usuario con sesión, empleado o admin; cada uno solo ve y toca lo suyo):
+- `GET /weeks/{lunes}`: semana de lunes a domingo, con su estado (`draft` si no hay fila), la jornada, el total de los 7 días (también los de 0 h), el total semanal y las imputaciones con los nombres de proyecto y tarea.
+- `POST /time-entries`, `PUT /time-entries/{id}` y `DELETE /time-entries/{id}`. Al guardar se devuelve también el total del día y el aviso `supera_jornada`.
+
+**Decisiones:**
+- Códigos: 422 si los datos no valen (horas, fecha futura, tarea que no es del proyecto, lunes mal indicado, mover a otra semana) y 409 si chocan con el estado (semana enviada, proyecto o tarea desactivados, tope de 24 h). Una imputación de otro usuario da 404, para no revelar que existe.
+- `PUT` es una edición completa y puede cambiar el día, pero solo dentro de la misma semana abierta y nunca a una fecha futura. El tope de 24 h se calcula en el día de destino sin contar el propio registro.
+- Si el `PUT` mantiene el mismo proyecto y tarea, se permite aunque se hayan desactivado. Si los cambia, el nuevo par tiene que estar activo y vinculado.
+- "Hoy" se calcula en la zona `APP_TIMEZONE` (por defecto `Europe/Madrid`).
+- Cada escritura bloquea la fila del usuario (`SELECT … FOR UPDATE`) hasta el commit, para que dos peticiones a la vez no puedan pasarse juntas del tope diario.
+- Descripción opcional, de 500 caracteres como mucho.
+- Las imputaciones de otros usuarios no tienen endpoints de admin: llegan en la Fase 5.
+
+**Estado:** ✅ cerrada el 2026-12-14. `ruff` sin errores, 141 pruebas de `pytest` (61 nuevas), y `eslint`, las unitarias, el build y `playwright` (10) siguen en verde.
 
 ## Fase 3B · Vista semanal e indicador de jornada
 
