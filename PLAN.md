@@ -2,51 +2,127 @@
 
 El agente trabaja una fase cada vez y marca las casillas al cerrarla.
 
-## Fase 0 · Esqueleto
+Cada fase termina con sus pruebas automáticas pasando (`pytest`, `ruff`, `eslint` y `playwright` cuando aplique), este archivo actualizado y un commit local limpio.
 
-**Objetivo:** una versión mínima que se abre y funciona.
+## Decisiones de arquitectura y negocio cerradas
 
-**Tareas:**
-- [ ] Crear la estructura mínima con la tecnología de `docs/project-info.md`.
-- [ ] Mostrar una primera pantalla con el nombre de la app.
+1. **Entorno:** `docker-compose.yml` levanta solo **PostgreSQL** (volumen persistente y `healthcheck`). El backend (`backend/`, FastAPI) y el frontend (`frontend/`, Next.js + TypeScript) se ejecutan en local, conectados al Postgres de Docker mediante `.env` (`.env.example` en el repo). Playwright corre en `e2e/` contra los servidores locales.
+2. **Modelo de datos:** las horas son `NUMERIC`, nunca `FLOAT`.
+   - `users`: id, nombre, email único, password_hash, rol (`admin` | `employee`), jornada_diaria (`NUMERIC(4,2)`, por defecto `8.00`), activo (`bool`).
+   - `projects`: id, nombre, cliente_departamento, activo (`bool`).
+   - `tasks`: id, project_id (1 proyecto → N tareas propias), nombre, horas_estimadas (`NUMERIC(6,2)`), activo (`bool`). Las horas estimadas de un proyecto son siempre la **suma calculada** de las de sus tareas.
+   - `weekly_submissions`: id, user_id, week_start_date (`DATE`, siempre lunes ISO), estado (`draft` | `submitted`), submitted_at.
+   - `time_entries`: id, user_id, project_id, task_id, date (`DATE`), hours (`NUMERIC(4,2)`), description, created_at.
+3. **Primer admin y seed:**
+   - Al arrancar FastAPI, si no existe ningún `admin`, se crea con `ADMIN_EMAIL` y `ADMIN_PASSWORD` de `.env`.
+   - Seed determinista (`python -m app.seed`) con 2-3 proyectos, sus tareas con horas estimadas y 2 empleados de prueba.
+4. **Reglas de negocio en el backend:**
+   - **Imputaciones:** tramos exactos de `0.25` h (`hours * 4` entero), mínimo `0.25` h, máximo `24.00` h sumadas por usuario en un día natural, y nada en fechas futuras (`date > fecha_actual_local`).
+   - **Estado de semana:** cada `POST`, `PUT` o `DELETE` en `time_entries` comprueba en base de datos que la semana de esa fecha no esté `submitted`. Si lo está, devuelve `403/409`.
+   - **Proyectos y tareas desactivados:** no admiten nuevas imputaciones (`POST`) ni aparecen en los desplegables. Si la semana está en `draft`, sí se pueden editar o borrar registros existentes vinculados a ellos.
+   - **Resúmenes:** el semanal agrupa de lunes a domingo; el mensual suma todas las imputaciones con fecha dentro del mes, estén en `draft` o `submitted`.
+   - **Autenticación:** email y contraseña, JWT con expiración controlada y sesión guardada de forma segura en Next.js (cookies `HttpOnly` o equivalente, sin exponer secretos).
 
-**Pruebas:**
-- Una prueba automática comprueba que la app se abre y muestra su nombre.
+## Fase 0 · Esqueleto, BD y migraciones
 
-**Hecho cuando:** la app se abre sin errores, se ve su nombre y la prueba pasa.
-
-## Fase 1 · _Nombre_
-
-**Objetivo:**
-
-**Tareas:**
-- [ ]
-
-**Pruebas:**
--
-
-**Hecho cuando:**
-
-## Fase 2 · _Nombre_
-
-**Objetivo:**
+**Objetivo:** las tres piezas funcionan juntas: Postgres en Docker, backend con el modelo de datos migrado y frontend con su primera pantalla.
 
 **Tareas:**
-- [ ]
+- [ ] Estructura `backend/`, `frontend/`, `e2e/`, `docker-compose.yml` (Postgres) y `.env.example`.
+- [ ] Modelos SQLAlchemy completos y migración inicial de Alembic aplicada.
+- [ ] Endpoint `/health` que verifica la conexión real a Postgres.
+- [ ] Pantalla inicial en Next.js con el título «Imputación de horas».
 
 **Pruebas:**
--
+- `pytest` valida `/health` contra Postgres.
+- `playwright` valida que el frontend muestra el título.
+- `ruff` y `eslint` pasan sin errores.
 
-**Hecho cuando:**
+**Hecho cuando:** Postgres arranca con Docker, la migración se aplica, `/health` responde OK, la página muestra el título y todas las pruebas pasan.
 
-## Fase 3 · _Nombre_
+## Fase 1 · Autenticación, primer admin y gestión de usuarios
 
-**Objetivo:**
+**Objetivo:** solo entran usuarios dados de alta, y cada rol ve lo suyo.
 
 **Tareas:**
-- [ ]
+- [ ] Creación automática del primer admin desde `.env`.
+- [ ] Endpoint de login (JWT) y middleware de roles (`admin` / `employee`).
+- [ ] Protección de rutas en Next.js.
+- [ ] API y pantalla de gestión de usuarios (solo admin): crear, editar rol y jornada diaria, activar/desactivar.
+- [ ] Script `seed`.
 
 **Pruebas:**
--
+- `pytest`: login válido e inválido, creación del admin desde `.env` y permisos por rol.
+- `playwright`: flujo de login y alta de un empleado desde el panel admin.
 
-**Hecho cuando:**
+**Hecho cuando:** el admin entra, da de alta un empleado, ese empleado entra y no accede a lo de admin.
+
+## Fase 2 · Catálogo de proyectos y tareas
+
+**Objetivo:** el admin mantiene el catálogo donde se imputa.
+
+**Tareas:**
+- [ ] API y pantallas de admin para crear, editar y activar/desactivar proyectos y sus tareas, con horas estimadas por tarea.
+- [ ] Total estimado del proyecto mostrado como suma de sus tareas.
+
+**Pruebas:**
+- `pytest`: cálculo de la suma de horas estimadas y que cada tarea pertenece solo a su proyecto.
+- `playwright`: crear un proyecto con dos tareas y desactivar una.
+
+**Hecho cuando:** el admin gestiona proyectos y tareas, y el total estimado cuadra.
+
+## Fase 3A · API de imputación de horas
+
+**Objetivo:** todas las reglas de imputación están blindadas en el backend.
+
+**Tareas:**
+- [ ] CRUD de `time_entries` y consulta semanal.
+- [ ] Validaciones: tramos de 0,25 h, tope de 24 h/día, sin fechas futuras, sin altas en proyectos o tareas inactivos y edición o borrado de registros previos en semanas abiertas.
+
+**Pruebas:**
+- `pytest` cubre cada caso límite: 0,10 h falla, 24,25 h en un día falla, mañana falla, una tarea inactiva bloquea el alta pero permite editar y borrar un registro previo.
+
+**Hecho cuando:** toda la batería de casos límite pasa.
+
+## Fase 3B · Vista semanal e indicador de jornada
+
+**Objetivo:** el empleado imputa su día en menos de 30 segundos.
+
+**Tareas:**
+- [ ] Vista semanal (lunes a domingo) para imputar, editar y borrar horas por proyecto, tarea y descripción.
+- [ ] Indicador de jornada diaria y semanal frente a la jornada del usuario, con aviso no bloqueante si la supera.
+
+**Pruebas:**
+- `playwright`: imputar en varios días, verificar el contador de jornada y comprobar que las tareas inactivas no aparecen en el selector.
+
+**Hecho cuando:** un empleado imputa y corrige su semana desde la vista y los indicadores cuadran.
+
+## Fase 4 · Envío semanal y resúmenes
+
+**Objetivo:** las semanas enviadas quedan bloqueadas y el empleado ve sus totales.
+
+**Tareas:**
+- [ ] «Enviar semana»: pasa a `submitted` y bloquea la edición en UI y API.
+- [ ] «Devolver semana a borrador» para el admin.
+- [ ] Totales semanal y mensual del usuario.
+
+**Pruebas:**
+- `pytest`: bloqueo de escritura al enviar y desbloqueo al devolver a borrador.
+- `playwright`: ciclo envío → bloqueo → devolución por el admin.
+
+**Hecho cuando:** el ciclo completo funciona y los totales cuadran.
+
+## Fase 5 · Panel del admin y exportación (CSV / XLSX)
+
+**Objetivo:** el admin controla y exporta las horas de todo el equipo.
+
+**Tareas:**
+- [ ] Vista de control con filtros por rango de fechas, usuario, proyecto y tarea.
+- [ ] Tabla de horas consumidas frente a estimadas, por proyecto y desglosada por tarea.
+- [ ] Endpoints y botones de descarga en CSV y XLSX que respetan los filtros.
+
+**Pruebas:**
+- `pytest`: cálculos de consumidas frente a estimadas, y CSV y XLSX válidos con las columnas esperadas.
+- `playwright`: filtrado y descarga.
+
+**Hecho cuando:** el admin filtra, revisa y descarga, y los ficheros cuadran con la pantalla.
