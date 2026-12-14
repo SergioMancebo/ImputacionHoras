@@ -70,13 +70,71 @@ export type CatalogProject = {
   tasks: { id: number; nombre: string }[];
 };
 
-export type SubmittedWeek = {
+/** Semana de un usuario en el panel del admin: enviada o pendiente de enviar. */
+export type AdminWeek = {
   user_id: number;
   user_nombre: string;
   user_email: string;
+  user_activo: boolean;
   week_start: string;
+  estado: WeekStatus;
   submitted_at: string | null;
+  submitted_by_id: number | null;
+  submitted_by_nombre: string | null;
   total: string;
+  /** Jornada diaria × 5. */
+  objetivo: string;
+};
+
+export type AdminEntry = {
+  id: number;
+  date: string;
+  user_id: number;
+  user_nombre: string;
+  user_email: string;
+  project_id: number;
+  project_nombre: string;
+  cliente_departamento: string;
+  task_id: number;
+  task_nombre: string;
+  hours: string;
+  description: string;
+  estado: WeekStatus;
+};
+
+export type AdminEntries = {
+  desde: string;
+  hasta: string;
+  /** Totales de todo lo filtrado, no solo de la página. */
+  count: number;
+  total: string;
+  limit: number;
+  offset: number;
+  entries: AdminEntry[];
+};
+
+type Consumption = {
+  estimadas: string;
+  /** Histórico: todas las fechas y usuarios. */
+  consumidas: string;
+  /** Solo lo que entra en los filtros. */
+  consumidas_filtro: string;
+  restante: string;
+  porcentaje: string | null;
+};
+
+export type TaskConsumption = Consumption & {
+  task_id: number;
+  task_nombre: string;
+  task_activo: boolean;
+};
+
+export type ProjectConsumption = Consumption & {
+  project_id: number;
+  project_nombre: string;
+  cliente_departamento: string;
+  project_activo: boolean;
+  tasks: TaskConsumption[];
 };
 
 export type TaskHours = {

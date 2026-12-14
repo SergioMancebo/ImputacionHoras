@@ -81,21 +81,23 @@ test("imputar → enviar → solo lectura → el admin devuelve → volver a edi
   const adminPage = await adminContext.newPage();
   await loginAsAdmin(adminPage);
   await adminPage.getByRole("link", { name: "Semanas" }).click();
-  await expect(adminPage.getByRole("heading", { level: 1 })).toHaveText("Semanas enviadas");
+  await expect(adminPage.getByRole("heading", { level: 1 })).toHaveText("Semanas del equipo");
   const filters = adminPage.getByRole("form", { name: "Filtrar semanas" });
+  await filters.getByLabel("Estado").selectOption({ label: "Enviadas" });
   await filters.getByLabel("Usuario").selectOption({ label: `Empleado Semana (${email})` });
-  await filters.getByLabel("Semana (cualquier día)").fill(tuesday);
+  await filters.getByLabel("Desde (semana)").fill(tuesday);
+  await filters.getByLabel("Hasta (semana)").fill(tuesday);
   await filters.getByRole("button", { name: "Filtrar" }).click();
-  await expect(adminPage).toHaveURL(new RegExp(`semana=${tuesday}`));
+  await expect(adminPage).toHaveURL(new RegExp(`estado=submitted.*desde=${tuesday}`));
   const row = adminPage.getByRole("row", { name: `Empleado Semana, semana del ${LAST_MONDAY}` });
   await expect(row).toContainText(email);
-  await expect(row).toContainText("12 h");
+  await expect(row).toContainText("12,00 / 40,00 h");
   await row.getByRole("button", { name: "Devolver a borrador" }).click();
   await row
     .getByRole("group", { name: "Confirmar devolución" })
     .getByRole("button", { name: "Sí, devolver" })
     .click();
-  await expect(adminPage.getByText("No hay semanas enviadas con estos filtros.")).toBeVisible();
+  await expect(adminPage.getByText("No hay semanas con estos filtros.")).toBeVisible();
   await adminContext.close();
 
   // 5. El empleado vuelve a poder editar.

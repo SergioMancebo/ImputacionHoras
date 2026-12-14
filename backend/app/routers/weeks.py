@@ -1,34 +1,27 @@
-"""Envío de la propia semana y resúmenes del usuario autenticado; devolución a
-borrador y lista de semanas enviadas para el admin."""
+"""Envío de la propia semana y resúmenes del usuario autenticado; semanas de
+todo el equipo, envío en nombre de otro y devolución a borrador para el admin."""
 
 from datetime import date
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.clock import today_local, week_start
+from app.clock import today_local
 from app.db import get_db
 from app.deps import get_current_user, require_admin
 from app.models import User
+from app.routers.errors import http_error
 from app.schemas.weeks import (
+    AdminWeekOut,
     MonthSummaryOut,
-    SubmittedWeekOut,
     WeekStateOut,
     WeekSummaryOut,
 )
-from app.services import errors, summaries, weeks
+from app.services import admin_weeks, summaries, weeks
+from app.services.errors import EntryError
 
 router = APIRouter(tags=["weeks"])
-
-_CODES = {
-    errors.NotFoundError: status.HTTP_404_NOT_FOUND,
-    errors.ConflictError: status.HTTP_409_CONFLICT,
-    errors.InvalidEntryError: status.HTTP_422_UNPROCESSABLE_CONTENT,
-}
-
-
-def _http(exc: errors.EntryError) -> HTTPException:
-    return HTTPException(_CODES[type(exc)], str(exc))
 
 
 @router.post("/weeks/{monday}/submit", response_model=WeekStateOut)
@@ -40,8 +33,8 @@ def submit_week(
 ) -> WeekStateOut:
     try:
         return weeks.submit_week(db, user, monday, today)
-    except errors.EntryError as exc:
-        raise _http(exc) from exc
+    except EntryError as exc:
+        raise http_error(exc) from exc
 
 
 @router.get("/summaries/week/{monday}", response_model=WeekSummaryOut)
@@ -52,8 +45,8 @@ def week_summary(
 ) -> WeekSummaryOut:
     try:
         return summaries.week_summary(db, user, monday)
-    except errors.EntryError as exc:
-        raise _http(exc) from exc
+    except EntryError as exc:
+        raise http_error(exc) from exc
 
 
 @router.get("/summaries/month/{month}", response_model=MonthSummaryOut)
@@ -64,20 +57,44 @@ def month_summary(
 ) -> MonthSummaryOut:
     try:
         return summaries.month_summary(db, user, month)
-    except errors.EntryError as exc:
-        raise _http(exc) from exc
+    except EntryError as exc:
+        raise http_error(exc) from exc
 
 
-@router.get("/admin/weeks", response_model=list[SubmittedWeekOut])
-def list_submitted(
+@router.get("/admin/weeks", response_model=list[AdminWeekOut])
+def list_weeks(
+    estado: Literal["all", "draft", "submitted"] = "all",
     user_id: int | None = None,
     semana: date | None = None,
+    desde: date | None = None,
+    hasta: date | None = None,
     _: User = Depends(require_admin),
     db: Session = Depends(get_db),
-) -> list[SubmittedWeekOut]:
-    """Semanas enviadas; `semana` admite cualquier día y se lleva a su lunes."""
-    monday = week_start(semana) if semana else None
-    return weeks.list_submitted(db, user_id=user_id, monday=monday)
+    today: date = Depends(today_local),
+) -> list[AdminWeekOut]:
+    """Semanas enviadas y pendientes. `semana` (cualquier día) equivale a
+    desde = hasta = esa semana; sin fechas, las últimas 8 semanas."""
+    if semana is not None:
+        desde = hasta = semana
+    filters = admin_weeks.WeekFilters(estado, user_id, desde, hasta)
+    try:
+        return admin_weeks.list_weeks(db, filters, today)
+    except EntryError as exc:
+        raise http_error(exc) from exc
+
+
+@router.post("/admin/weeks/{user_id}/{monday}/submit", response_model=WeekStateOut)
+def submit_week_for(
+    user_id: int,
+    monday: date,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+    today: date = Depends(today_local),
+) -> WeekStateOut:
+    try:
+        return weeks.submit_week_for(db, admin, user_id, monday, today)
+    except EntryError as exc:
+        raise http_error(exc) from exc
 
 
 @router.post("/admin/weeks/{user_id}/{monday}/reopen", response_model=WeekStateOut)
@@ -89,5 +106,5 @@ def reopen_week(
 ) -> WeekStateOut:
     try:
         return weeks.reopen_week(db, user_id, monday)
-    except errors.EntryError as exc:
-        raise _http(exc) from exc
+    except EntryError as exc:
+        raise http_error(exc) from exc

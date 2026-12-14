@@ -50,6 +50,7 @@ def test_enviar_la_semana_en_curso(
     assert body["estado"] == "submitted"
     assert body["week_start"] == MONDAY.isoformat()
     assert body["submitted_at"] is not None
+    assert body["submitted_by_id"] == user_id(client, employee_headers)
     week = client.get(f"/weeks/{MONDAY}", headers=employee_headers).json()
     assert week["estado"] == "submitted"
     assert week["submitted_at"] is not None
@@ -135,6 +136,7 @@ def test_el_admin_devuelve_a_borrador_y_se_desbloquea(
     assert response.status_code == 200, response.text
     assert response.json()["estado"] == "draft"
     assert response.json()["submitted_at"] is None
+    assert response.json()["submitted_by_id"] is None
     week = client.get(f"/weeks/{MONDAY}", headers=employee_headers).json()
     assert (week["estado"], week["submitted_at"]) == ("draft", None)
     # Vuelve a admitir altas, ediciones, borrados y un nuevo envío.
@@ -205,10 +207,11 @@ def test_lista_de_semanas_enviadas_con_filtros_y_horas(
     submit(client, admin_headers)
     ana, admin = user_id(client, employee_headers), user_id(client, admin_headers)
 
-    todas = client.get("/admin/weeks", headers=admin_headers)
-    de_ana = client.get(f"/admin/weeks?user_id={ana}", headers=admin_headers)
+    url = "/admin/weeks?estado=submitted"
+    todas = client.get(url, headers=admin_headers)
+    de_ana = client.get(f"{url}&user_id={ana}", headers=admin_headers)
     # Cualquier día de la semana vale para filtrar.
-    de_la_semana = client.get(f"/admin/weeks?semana={TODAY}", headers=admin_headers)
+    de_la_semana = client.get(f"{url}&semana={TODAY}", headers=admin_headers)
 
     assert todas.status_code == 200
     resumen = [(w["user_id"], w["week_start"], w["total"]) for w in todas.json()]
@@ -233,8 +236,9 @@ def test_la_lista_no_incluye_las_devueltas_y_es_solo_para_admin(
     submit(client, employee_headers)
     reopen(client, admin_headers, user_id(client, employee_headers))
 
-    assert client.get("/admin/weeks", headers=admin_headers).json() == []
-    assert client.get("/admin/weeks", headers=employee_headers).status_code == 403
+    url = "/admin/weeks?estado=submitted"
+    assert client.get(url, headers=admin_headers).json() == []
+    assert client.get(url, headers=employee_headers).status_code == 403
 
 
 def test_un_alta_no_se_cuela_mientras_se_envia(

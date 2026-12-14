@@ -31,6 +31,7 @@ export async function AuthedPage({
               <Link href="/admin/proyectos">Proyectos</Link>
               <Link href="/admin/usuarios">Usuarios</Link>
               <Link href="/admin/semanas">Semanas</Link>
+              <Link href="/admin/imputaciones">Imputaciones</Link>
             </>
           )}
         </nav>

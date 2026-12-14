@@ -1,64 +1,123 @@
 # Imputación de horas
 
-Aplicación web interna para registrar e imputar horas de trabajo a proyectos y tareas. Qué hace la app: `docs/project-info.md`. Qué falta por hacer: `PLAN.md`. Normas de trabajo del agente: `AGENTS.md`.
+Aplicación web interna para registrar e imputar horas de trabajo a proyectos y tareas.
+
+- Qué hace la app: `docs/project-info.md`.
+- Qué está hecho y qué decisiones se tomaron: `PLAN.md`.
+- Normas de trabajo del agente: `AGENTS.md`.
 
 ## Piezas
 
-- `docker-compose.yml`: solo **PostgreSQL** (volumen `pgdata` y `healthcheck`).
-- `backend/`: API con **FastAPI**, SQLAlchemy 2 y migraciones con **Alembic**. Se ejecuta en local.
-- `frontend/`: **Next.js** + TypeScript (App Router). Se ejecuta en local.
+- `docker-compose.yml`: solo **PostgreSQL 17** (volumen `pgdata` y `healthcheck`).
+- `backend/`: API con **FastAPI**, SQLAlchemy 2 y migraciones con **Alembic**. Se ejecuta en local, en el puerto 8000.
+- `frontend/`: **Next.js** + TypeScript. Se ejecuta en local, en el puerto 3000. El navegador solo habla con Next.js. El token del backend va en una cookie `HttpOnly`, y Next.js llama al backend desde el servidor (`API_URL`). Las descargas CSV y XLSX también pasan por Next.js.
 - `e2e/`: pruebas de extremo a extremo con **Playwright**.
 
 ## Requisitos
 
-Docker Desktop, Python 3.12 o superior y Node.js 20 o superior.
+- Windows con PowerShell. En macOS o Linux los pasos son los mismos, pero el entorno virtual está en `.venv/bin/` en lugar de `.venv\Scripts\`.
+- **Docker Desktop**, abierto.
+- **Python 3.12** o superior.
+- **Node.js 20** o superior.
+- Puertos libres: 5432 (Postgres), 8000 y 3000 (desarrollo), y 8100 y 3100 (pruebas e2e).
 
-## Cómo arrancar (PowerShell, desde la raíz del repo)
+## Arrancar desde cero
 
-1. Configuración (solo la primera vez). Copia `.env.example` a `.env` y rellena los valores:
+Todos los comandos se lanzan desde la raíz del repositorio, salvo que se indique otra carpeta.
 
-   ```powershell
-   Copy-Item .env.example .env
-   ```
+### 1. Configuración (solo la primera vez)
 
-2. Base de datos:
+```powershell
+Copy-Item .env.example .env
+```
 
-   ```powershell
-   docker compose up -d --wait
-   ```
+Abre `.env` y rellena cada valor. `.env.example` explica qué es cada uno. Una configuración típica de desarrollo:
 
-3. Backend (la primera vez, crea el entorno e instala las dependencias):
+- `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB`: usuario, contraseña y nombre de la base de datos que quieras, por ejemplo `imputacion`.
+- `POSTGRES_HOST=localhost` y `POSTGRES_PORT=5432`.
+- `DATABASE_URL=postgresql+psycopg://USUARIO:CONTRASEÑA@localhost:5432/BD`, con los tres valores de arriba.
+- `TEST_DATABASE_URL`: déjalo vacío. Las pruebas usan `<BD>_test`.
+- `JWT_SECRET`: una cadena larga y aleatoria. Puedes generarla con:
 
-   ```powershell
-   cd backend
-   python -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-   .\.venv\Scripts\alembic.exe upgrade head
-   .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
-   ```
+  ```powershell
+  -join ((1..48) | ForEach-Object { '{0:x}' -f (Get-Random -Maximum 16) })
+  ```
 
-   Comprobación: <http://localhost:8000/health> devuelve `{"status":"ok","database":"ok"}`.
-   Al arrancar, si no hay ningún admin, se crea con `ADMIN_EMAIL` y `ADMIN_PASSWORD` de `.env`.
+- `JWT_EXPIRE_MINUTES=480`.
+- `ADMIN_EMAIL` y `ADMIN_PASSWORD`: el primer administrador, por ejemplo `admin@example.com` y una contraseña inventada.
+- `SEED_PASSWORD`: la contraseña de los empleados de prueba.
+- `APP_TIMEZONE=Europe/Madrid`.
+- `CORS_ORIGINS=http://localhost:3000`.
+- `API_URL=http://localhost:8000`.
 
-   Datos de prueba (opcional; se puede lanzar varias veces sin duplicar nada). Crea 3 proyectos con sus tareas y 2 empleados (`ana@example.com` y `luis@example.com`, contraseña `SEED_PASSWORD` de `.env`):
+`.env` nunca se sube a git.
 
-   ```powershell
-   .\.venv\Scripts\python.exe -m app.seed
-   ```
+### 2. Base de datos
 
-4. Frontend (en otra terminal):
+```powershell
+docker compose up -d --wait
+```
 
-   ```powershell
-   cd frontend
-   npm install
-   npm run dev
-   ```
+### 3. Backend
 
-   Abre <http://localhost:3000> y entra con el admin de `.env`. El navegador solo habla con Next.js: el token del backend va en una cookie `HttpOnly` y Next.js llama al backend desde el servidor (`API_URL`).
+La primera vez, crea el entorno virtual, instala las dependencias y aplica las migraciones:
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\alembic.exe upgrade head
+```
+
+Datos de prueba (opcional). Se puede lanzar varias veces sin duplicar nada:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.seed
+```
+
+Crea 3 proyectos con sus tareas y los empleados `ana@example.com` y `luis@example.com`, con la contraseña `SEED_PASSWORD` de `.env`.
+
+Arranca la API:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+```
+
+Comprobación: <http://localhost:8000/health> devuelve `{"status":"ok","database":"ok"}`. Al arrancar, si no hay ningún admin, se crea con `ADMIN_EMAIL` y `ADMIN_PASSWORD` de `.env`.
+
+### 4. Frontend (en otra terminal)
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Abre <http://localhost:3000>.
+
+### 5. Credenciales de prueba
+
+| Quién | Email | Contraseña |
+|---|---|---|
+| Administrador | `ADMIN_EMAIL` de `.env` | `ADMIN_PASSWORD` de `.env` |
+| Empleados (si lanzaste el seed) | `ana@example.com`, `luis@example.com` | `SEED_PASSWORD` de `.env` |
+
+Qué puede hacer cada uno:
+
+- **Empleado:**
+  - **Inicio:** su semana, con imputar, editar, borrar y enviar.
+  - **Resumen:** totales semanales y mensuales.
+- **Administrador:** además de lo anterior,
+  - **Proyectos:** gestión del catálogo.
+  - **Usuarios:** gestión del equipo.
+  - **Semanas:** semanas pendientes y enviadas de todo el equipo; enviar en nombre de alguien y devolver a borrador.
+  - **Imputaciones:** filtros, consumidas frente a estimadas y descargas CSV y XLSX.
 
 ## Cómo se prueba
 
-Backend (necesita Postgres levantado; las pruebas usan su propia BD, `<POSTGRES_DB>_test`, que se crea y migra sola):
+Todo necesita Postgres levantado (`docker compose up -d --wait`).
+
+Backend. Las pruebas usan su propia base de datos, `<POSTGRES_DB>_test`, que se crea y se migra sola:
 
 ```powershell
 cd backend
@@ -67,7 +126,7 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-Frontend (linter, pruebas unitarias con el runner de Node y compilación):
+Frontend: linter, pruebas unitarias con el runner de Node y compilación:
 
 ```powershell
 cd frontend
@@ -76,14 +135,43 @@ npm test
 npm run build
 ```
 
-De extremo a extremo. Playwright levanta su propio entorno, separado del de desarrollo: backend en el puerto 8100 contra la BD `<POSTGRES_DB>_e2e` (se borra y se migra en cada ejecución) y frontend compilado en el 3100. Solo necesita Postgres levantado:
+De extremo a extremo. Playwright levanta su propio entorno, separado del de desarrollo:
+
+- un backend en el puerto 8100 contra la base de datos `<POSTGRES_DB>_e2e`, que se borra y se migra en cada ejecución;
+- el frontend compilado, en el puerto 3100.
+
+No hace falta parar los servidores de desarrollo. La primera vez:
 
 ```powershell
 cd e2e
 npm install
 npx playwright install chromium
+```
+
+Y para lanzar las pruebas:
+
+```powershell
+cd e2e
 npx playwright test
 ```
+
+Para ver el informe de la última ejecución: `npx playwright show-report`.
+
+## Parar todo
+
+Detén el backend y el frontend con `Ctrl+C` en sus terminales. Si se arrancaron en segundo plano, este comando para lo que esté escuchando en los puertos 3000 y 8000:
+
+```powershell
+Get-NetTCPConnection -LocalPort 3000,8000 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }
+```
+
+Parar Postgres sin perder los datos:
+
+```powershell
+docker compose stop
+```
+
+Para borrar también los datos, usa `docker compose down -v`: elimina el volumen `pgdata` y no se puede deshacer.
 
 ## Migraciones
 
@@ -97,4 +185,4 @@ cd backend
 
 ## Recuerda
 
-`.env` nunca se sube a git. El push lo haces tú, después de revisar con `git status` que `.env` no aparece.
+`.env` nunca se sube a git. El push lo haces tú, después de comprobar con `git status` que `.env` no aparece.

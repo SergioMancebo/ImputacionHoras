@@ -161,7 +161,7 @@ Cada fase termina con sus pruebas automáticas pasando (`pytest`, `ruff`, `eslin
 **Decisiones:**
 - No se envía una semana futura (lunes posterior a hoy → 422). La semana en curso sí, aunque queden días por delante.
 - Se puede enviar una semana vacía o por debajo de la jornada: la confirmación lo avisa («Has imputado 32,00 de 40,00 h.» y «⚠ Queda por debajo de tu jornada semanal.») pero no lo impide.
-- Enviar una semana ya enviada o devolver una que no lo está da 409. No hay endpoint para enviar semanas ajenas: cada uno envía la suya, también el admin.
+- Enviar una semana ya enviada o devolver una que no lo está da 409. Cada usuario envía la suya con `POST /weeks/{lunes}/submit`. (En la Fase 5 se añade que el admin pueda enviar la de cualquiera.)
 - Enviar toma el mismo bloqueo de la fila del usuario que las imputaciones: un alta que llega a la vez espera y después ve la semana enviada (409). Devolver bloquea la fila del dueño de la semana.
 - Devolver a borrador deja la fila en `draft` con `submitted_at` vacío. Sin tabla de auditoría por ahora; no hubo migración.
 - El resumen mensual suma por fecha de cada imputación (borrador y enviadas), separa lo que está en semanas enviadas y en borrador, y lista las semanas que tocan el mes con sus horas dentro del mes. Una semana que cruza de mes (o de año) reparte sus horas.
@@ -170,17 +170,38 @@ Cada fase termina con sus pruebas automáticas pasando (`pytest`, `ruff`, `eslin
 
 **Estado:** ✅ cerrada el 2026-12-14. `ruff` y `eslint` sin errores ni avisos, 170 pruebas de `pytest` (29 nuevas), 34 unitarias del frontend, `npm run build` correcto y 19 de `playwright` en verde (3 nuevas: flujo completo imputar → enviar → solo lectura → devolver como admin → editar → resumen; semana que cruza de mes en el resumen mensual; semana futura sin envío y pantalla de semanas vetada al empleado).
 
-## Fase 5 · Panel del admin y exportación (CSV / XLSX)
+## Fase 5 · Semanas pendientes, panel del admin y exportación (CSV / XLSX)
 
 **Objetivo:** el admin controla y exporta las horas de todo el equipo.
 
 **Tareas:**
-- [ ] Vista de control con filtros por rango de fechas, usuario, proyecto y tarea.
-- [ ] Tabla de horas consumidas frente a estimadas, por proyecto y desglosada por tarea.
-- [ ] Endpoints y botones de descarga en CSV y XLSX que respetan los filtros.
+- [x] Semanas pendientes de enviar de todo el equipo y «Enviar semana» del admin en nombre de un usuario (requisito añadido antes de empezar la fase).
+- [x] Vista de control con filtros por rango de fechas, usuario, proyecto, tarea y estado de la semana.
+- [x] Tabla de horas consumidas frente a estimadas, por proyecto y desglosada por tarea.
+- [x] Endpoints y botones de descarga en CSV y XLSX que respetan los filtros.
 
 **Pruebas:**
 - `pytest`: cálculos de consumidas frente a estimadas, y CSV y XLSX válidos con las columnas esperadas.
 - `playwright`: filtrado y descarga.
 
 **Hecho cuando:** el admin filtra, revisa y descarga, y los ficheros cuadran con la pantalla.
+
+**Endpoints** (todos solo para admin):
+- `GET /admin/weeks?estado=all|draft|submitted&user_id=&desde=&hasta=&semana=`: semanas enviadas y pendientes, con horas, jornada semanal esperada y quién las envió.
+- `POST /admin/weeks/{user_id}/{lunes}/submit`: envía la semana en nombre del usuario. `…/reopen` la devuelve a borrador.
+- `GET /admin/entries?desde=&hasta=&user_id=&project_id=&task_id=&estado=&limit=&offset=`: imputaciones filtradas, con el número y el total de horas de todo el filtro.
+- `GET /admin/entries/export.csv` y `.xlsx` con los mismos filtros, sin paginar.
+- `GET /admin/consumption` con los mismos filtros: consumidas frente a estimadas.
+
+**Decisiones:**
+- Migración `a5e7eeb2438f`: `weekly_submissions.submitted_by_id` (quién envió la semana). Las semanas que ya estaban enviadas se marcan como enviadas por su dueño. Devolver a borrador lo vacía. La lista muestra «Por Administrador (admin)» cuando la envió el admin.
+- Las semanas pendientes se generan (usuarios × lunes del rango, menos las enviadas), porque una semana en borrador puede no tener fila. Sin fechas, las últimas 8 semanas hasta la actual. Como mucho 53 semanas, y nunca semanas futuras. No hay fecha de alta de usuario en el modelo y no la he añadido: cuentan todas las semanas del rango, también las de 0,00 h.
+- Pendientes: solo usuarios activos, salvo que se filtre por un usuario concreto (así se pueden ver y cerrar las de un desactivado).
+- El envío del admin usa la misma lógica que el propio: nada de semanas futuras (422), 409 si ya está enviada, 404 si el usuario no existe, y bloqueo de la fila del dueño.
+- Imputaciones: filtros combinables y en la URL; la tarea depende del proyecto elegido. El estado de la semana se calcula (sin fila = borrador). Sin fechas, el mes en curso. La pantalla pagina de 50 en 50; la exportación lleva todo lo filtrado. Orden estable: fecha, usuario y registro.
+- Consumidas frente a estimadas: se muestran las dos cosas, el histórico (todas las fechas y usuarios, que es el presupuesto real) y lo que entra en el filtro. Restante = estimadas − consumidas (en negativo y con ⚠ si se ha pasado). El % es sobre el histórico; sin estimación se muestra «—». Incluye proyectos y tareas desactivados.
+- CSV para Excel en español: UTF-8 con BOM, separador «;», fechas DD/MM/AAAA y horas con coma decimal. XLSX (openpyxl 3.1.5): fechas como fecha real y horas como número con formato 0,00, cabecera fija y autofiltro. Nombre `imputaciones_<desde>_<hasta>.csv|xlsx`.
+- Inyección de fórmulas: en CSV, los textos que empiezan por `= + - @`, tabulador o retorno llevan un apóstrofo delante; en XLSX se guardan siempre como texto.
+- Las descargas pasan por Next (`/admin/imputaciones/exportar`), que reenvía la petición al backend con el token de la cookie `HttpOnly`.
+
+**Estado:** ✅ cerrada el 2026-12-14. `ruff` y `eslint` sin errores ni avisos, 190 pruebas de `pytest` (20 nuevas), 39 unitarias del frontend, `npm run build` correcto y 22 de `playwright` en verde (3 nuevas: el admin ve las horas por enviar de un empleado y le envía la semana; filtra imputaciones, compara con lo estimado y descarga CSV y XLSX comprobando su contenido; un empleado no abre el panel ni descarga). README con el arranque desde cero.

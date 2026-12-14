@@ -41,7 +41,7 @@ from app.db_admin import ensure_database_exists, migrate  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Base  # noqa: E402
 
-pytest_plugins = ["tests.time_fixtures"]
+pytest_plugins = ["tests.time_fixtures", "tests.admin_fixtures"]
 
 ADMIN_EMAIL = os.environ["ADMIN_EMAIL"]
 ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]

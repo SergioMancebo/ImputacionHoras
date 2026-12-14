@@ -17,3 +17,9 @@ export function summaryHref(semana: string, mes: string): string {
 }
 
 export const ESTADO_TEXT = { draft: "Borrador", submitted: "Enviada" } as const;
+
+/** "51.7" → "51,7 %"; sin estimación, "—" (no se divide por cero). */
+export function percentText(value: string | null): string {
+  if (value === null) return "—";
+  return `${new Intl.NumberFormat("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Number(value))} %`;
+}
