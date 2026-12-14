@@ -143,15 +143,32 @@ Cada fase termina con sus pruebas automáticas pasando (`pytest`, `ruff`, `eslin
 **Objetivo:** las semanas enviadas quedan bloqueadas y el empleado ve sus totales.
 
 **Tareas:**
-- [ ] «Enviar semana»: pasa a `submitted` y bloquea la edición en UI y API.
-- [ ] «Devolver semana a borrador» para el admin.
-- [ ] Totales semanal y mensual del usuario.
+- [x] «Enviar semana»: pasa a `submitted` y bloquea la edición en UI y API.
+- [x] «Devolver semana a borrador» para el admin.
+- [x] Totales semanal y mensual del usuario.
 
 **Pruebas:**
 - `pytest`: bloqueo de escritura al enviar y desbloqueo al devolver a borrador.
 - `playwright`: ciclo envío → bloqueo → devolución por el admin.
 
 **Hecho cuando:** el ciclo completo funciona y los totales cuadran.
+
+**Endpoints:**
+- `POST /weeks/{lunes}/submit`: el usuario envía su propia semana.
+- `GET /summaries/week/{lunes}` y `GET /summaries/month/{AAAA-MM}`: resúmenes del usuario por proyecto y tarea.
+- Solo admin: `GET /admin/weeks?user_id=&semana=` (semanas enviadas con sus horas; `semana` admite cualquier día) y `POST /admin/weeks/{user_id}/{lunes}/reopen`.
+
+**Decisiones:**
+- No se envía una semana futura (lunes posterior a hoy → 422). La semana en curso sí, aunque queden días por delante.
+- Se puede enviar una semana vacía o por debajo de la jornada: la confirmación lo avisa («Has imputado 32,00 de 40,00 h.» y «⚠ Queda por debajo de tu jornada semanal.») pero no lo impide.
+- Enviar una semana ya enviada o devolver una que no lo está da 409. No hay endpoint para enviar semanas ajenas: cada uno envía la suya, también el admin.
+- Enviar toma el mismo bloqueo de la fila del usuario que las imputaciones: un alta que llega a la vez espera y después ve la semana enviada (409). Devolver bloquea la fila del dueño de la semana.
+- Devolver a borrador deja la fila en `draft` con `submitted_at` vacío. Sin tabla de auditoría por ahora; no hubo migración.
+- El resumen mensual suma por fecha de cada imputación (borrador y enviadas), separa lo que está en semanas enviadas y en borrador, y lista las semanas que tocan el mes con sus horas dentro del mes. Una semana que cruza de mes (o de año) reparte sus horas.
+- Pantallas: «Enviar semana» en la vista semanal con confirmación en la página y fecha de envío en la semana enviada; «Resumen» (`/resumen?semana=&mes=`) para todos; «Semanas» (`/admin/semanas`) para el admin, filtrable por usuario y semana, con «Devolver a borrador» confirmado en la página.
+- Errores de negocio comunes en `app/services/errors.py`. Lógica de la interfaz (meses, envío, filtros, formato) en `src/lib` con pruebas unitarias.
+
+**Estado:** ✅ cerrada el 2026-12-14. `ruff` y `eslint` sin errores ni avisos, 170 pruebas de `pytest` (29 nuevas), 34 unitarias del frontend, `npm run build` correcto y 19 de `playwright` en verde (3 nuevas: flujo completo imputar → enviar → solo lectura → devolver como admin → editar → resumen; semana que cruza de mes en el resumen mensual; semana futura sin envío y pantalla de semanas vetada al empleado).
 
 ## Fase 5 · Panel del admin y exportación (CSV / XLSX)
 

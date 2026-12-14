@@ -25,33 +25,26 @@ from app.schemas.time_entries import (
     EntryWriteOut,
     WeekOut,
 )
+from app.services.errors import (
+    ConflictError,
+    EntryError,
+    InvalidEntryError,
+    NotFoundError,
+)
 
 MAX_HOURS_PER_DAY = Decimal("24")
 
 
-class EntryError(Exception):
-    """Error de negocio con un mensaje para mostrar al usuario."""
+__all__ = ["ConflictError", "EntryError", "InvalidEntryError", "NotFoundError"]
 
 
-class InvalidEntryError(EntryError):
-    """Datos que no tienen sentido (422)."""
-
-
-class ConflictError(EntryError):
-    """La operación choca con el estado actual (409)."""
-
-
-class NotFoundError(EntryError):
-    pass
-
-
-def _lock_user(db: Session, user_id: int) -> None:
+def lock_user(db: Session, user_id: int) -> None:
     """Bloquea la fila del usuario hasta el commit: sus escrituras van de una en
     una, así dos peticiones a la vez no pueden pasarse juntas del tope diario."""
     db.execute(select(User.id).where(User.id == user_id).with_for_update())
 
 
-def _week(db: Session, user_id: int, monday: date) -> WeeklySubmission | None:
+def find_week(db: Session, user_id: int, monday: date) -> WeeklySubmission | None:
     return db.scalar(
         select(WeeklySubmission).where(
             WeeklySubmission.user_id == user_id,
@@ -61,7 +54,7 @@ def _week(db: Session, user_id: int, monday: date) -> WeeklySubmission | None:
 
 
 def _check_week_open(db: Session, user_id: int, day: date) -> None:
-    week = _week(db, user_id, week_start(day))  # sin fila = borrador
+    week = find_week(db, user_id, week_start(day))  # sin fila = borrador
     if week is not None and week.estado == WeekStatus.SUBMITTED:
         raise ConflictError("La semana está enviada: no se puede modificar")
 
@@ -142,7 +135,7 @@ def _get_own(db: Session, user: User, entry_id: int) -> TimeEntry:
 
 
 def create_entry(db: Session, user: User, data: EntryIn, today: date) -> EntryWriteOut:
-    _lock_user(db, user.id)
+    lock_user(db, user.id)
     _check_not_future(data.date, today)
     _check_week_open(db, user.id, data.date)
     project, task = _check_pair(db, data.project_id, data.task_id)
@@ -157,7 +150,7 @@ def create_entry(db: Session, user: User, data: EntryIn, today: date) -> EntryWr
 def update_entry(
     db: Session, user: User, entry_id: int, data: EntryIn, today: date
 ) -> EntryWriteOut:
-    _lock_user(db, user.id)
+    lock_user(db, user.id)
     entry = _get_own(db, user, entry_id)
     _check_week_open(db, user.id, entry.date)
     _check_not_future(data.date, today)
@@ -176,7 +169,7 @@ def update_entry(
 
 
 def delete_entry(db: Session, user: User, entry_id: int) -> None:
-    _lock_user(db, user.id)
+    lock_user(db, user.id)
     entry = _get_own(db, user, entry_id)
     _check_week_open(db, user.id, entry.date)
     db.delete(entry)
@@ -202,7 +195,7 @@ def get_week(db: Session, user: User, monday: date, today: date) -> WeekOut:
     totals = {d: Decimal("0.00") for d in days}
     for e in entries:
         totals[e.date] += e.hours
-    week = _week(db, user.id, monday)
+    week = find_week(db, user.id, monday)
     return WeekOut(
         week_start=monday,
         hoy=today,

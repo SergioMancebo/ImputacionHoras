@@ -84,7 +84,11 @@ export async function createEntry(
   return call(request, "post", "/time-entries", token, { ...entry, description: "" });
 }
 
-/** Marca una semana como enviada directamente en la BD de e2e (el botón llega en la Fase 4). */
+export async function submitWeek(request: APIRequestContext, token: string, monday: string) {
+  return call(request, "post", `/weeks/${monday}/submit`, token);
+}
+
+/** Marca una semana como enviada directamente en la BD de e2e, sin pasar por la API. */
 export function submitWeekInDb(userId: number, monday: string) {
   const user = process.env.POSTGRES_USER ?? "";
   const db = `${process.env.POSTGRES_DB}_e2e`;

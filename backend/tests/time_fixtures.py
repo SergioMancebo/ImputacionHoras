@@ -91,7 +91,7 @@ def set_active(engine: Engine, model, obj_id: int, activo: bool) -> None:
 
 
 def submit_week(engine: Engine, user_id: int, monday: date = MONDAY) -> None:
-    """Marca la semana como enviada (el endpoint para enviar llega en la Fase 4)."""
+    """Marca la semana como enviada directamente en la base de datos."""
     with Session(engine) as db:
         db.add(
             WeeklySubmission(

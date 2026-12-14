@@ -128,7 +128,7 @@ def test_dos_altas_a_la_vez_no_se_pasan_del_tope(
         data = entry(catalog, hours="20")
         errors: list[Exception] = []
 
-        service._lock_user(db1, ana_1.id)  # la petición 1 está a mitad
+        service.lock_user(db1, ana_1.id)  # la petición 1 está a mitad
 
         def second_request() -> None:
             try:

@@ -33,3 +33,10 @@ export async function deleteEntryAction(id: number): Promise<FormState> {
   const result = await apiFetch<null>(`/time-entries/${id}`, { method: "DELETE" });
   return finishMutation(result, () => "Imputación borrada");
 }
+
+export async function submitWeekAction(monday: string): Promise<FormState> {
+  const result = await apiFetch<{ estado: string }>(`/weeks/${monday}/submit`, {
+    method: "POST",
+  });
+  return finishMutation(result, () => "Semana enviada");
+}

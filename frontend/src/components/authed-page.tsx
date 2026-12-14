@@ -25,10 +25,12 @@ export async function AuthedPage({
         </Link>
         <nav aria-label="Principal">
           <Link href="/">Inicio</Link>
+          <Link href="/resumen">Resumen</Link>
           {user.rol === "admin" && (
             <>
               <Link href="/admin/proyectos">Proyectos</Link>
               <Link href="/admin/usuarios">Usuarios</Link>
+              <Link href="/admin/semanas">Semanas</Link>
             </>
           )}
         </nav>
