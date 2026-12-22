@@ -1,0 +1,353 @@
+/* Alrededor de la matriz semanal: cabecera, resumen por día, pie, envío y flotantes. */
+.week {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.week-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.week-head h1 {
+  margin: 0;
+}
+
+.week-moves,
+.jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.segmented {
+  display: inline-flex;
+  background: #fff;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.segmented a {
+  padding: 0.4rem 0.75rem;
+  color: var(--foreground);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.segmented a + a {
+  border-left: 1px solid var(--border-strong);
+}
+
+.segmented a:hover {
+  background: var(--soft);
+}
+
+/* ---- Resumen por día ---- */
+.pills {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) minmax(0, 1.45fr);
+  gap: 0.6rem;
+}
+
+.pill {
+  min-width: 0;
+  display: block;
+  text-align: left;
+  background: #fff;
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.75rem;
+}
+
+.pill > span {
+  display: block;
+}
+
+button.pill:hover {
+  background: #fff;
+  border-color: #818cf8;
+}
+
+.pill.today {
+  border-color: #818cf8;
+}
+
+.pill .pill-day {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.25rem;
+  color: var(--muted);
+}
+
+.pill-hours {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pill-hours strong {
+  font-size: 1.15rem;
+}
+
+.pill-hours small {
+  color: var(--muted);
+}
+
+.bar {
+  height: 4px;
+  border-radius: 9px;
+  background: var(--soft);
+  overflow: hidden;
+  margin: 0.4rem 0;
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  background: #cbd5e1;
+}
+
+.pill.parcial .bar span {
+  background: #fbbf24;
+}
+.pill.completo .bar span {
+  background: #10b981;
+}
+.pill.excedido .bar span {
+  background: #f43f5e;
+}
+
+.parcial .pill-status,
+.parcial small {
+  color: #b45309;
+}
+.completo .pill-status,
+.completo small {
+  color: #047857;
+}
+.excedido .pill-status,
+.excedido small {
+  color: #be123c;
+}
+.pill.excedido .pill-hours small,
+.pill.parcial .pill-hours small,
+.pill.completo .pill-hours small {
+  color: var(--muted);
+}
+
+.week-pill {
+  background: var(--accent-soft);
+  border-color: #e0e7ff;
+}
+
+.week-pill .bar {
+  background: #e0e7ff;
+}
+
+.week-pill .bar span {
+  background: var(--accent);
+}
+
+/* ---- Pie, avisos y envío ---- */
+.problems {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #be123c;
+  font-size: 0.875rem;
+}
+
+.matrix-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+
+.matrix-foot > .muted {
+  flex: 1 1 24rem;
+  font-size: 0.78rem;
+}
+
+.matrix-foot p {
+  margin: 0.15rem 0;
+}
+
+.save-status {
+  min-width: 7rem;
+  text-align: right;
+  font-size: 0.875rem;
+  color: #475569;
+}
+
+.confirm-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid #c7d2fe;
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+
+/* ---- Flotantes: buscador de partidas, nota y detalle ---- */
+.floating {
+  position: fixed;
+  z-index: 60;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgb(15 23 42 / 0.16);
+  padding: 0.6rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.floating p {
+  margin: 0.2rem 0;
+  overflow-wrap: anywhere;
+}
+
+.tooltip {
+  pointer-events: none;
+}
+
+.floating ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.picker ul {
+  max-height: 280px;
+  overflow: auto;
+}
+
+.picker [role="option"] {
+  padding: 0.3rem 0.5rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.picker [aria-selected="true"] {
+  background: var(--accent-soft);
+}
+
+.picker-chapter {
+  display: block;
+  padding: 0.4rem 0.5rem 0.1rem;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.panel header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.4rem;
+}
+
+.panel-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+}
+
+.panel-line textarea {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+}
+
+.panel-line [readonly] {
+  background: #eef2f6;
+}
+
+.panel-line .plus {
+  width: 15px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.panel-hours {
+  width: 4.2rem;
+  text-align: center;
+}
+
+.panel-new {
+  border-top: 1px solid var(--border);
+}
+
+.panel-help {
+  font-size: 0.72rem;
+}
+
+@media (min-width: 768px) {
+  .week .only-mobile {
+    display: none;
+  }
+}
+
+/* ---- Móvil ---- */
+@media (max-width: 767px) {
+  .week .only-desktop {
+    display: none;
+  }
+
+  .pills {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.35rem;
+  }
+
+  .pill {
+    padding: 0.5rem 0.2rem;
+    text-align: center;
+  }
+
+  .pill .pill-day {
+    justify-content: center;
+  }
+
+  .pill-hours strong {
+    font-size: 0.78rem;
+  }
+
+  button.pill.active {
+    outline: 2px solid var(--accent);
+  }
+
+  .week-pill {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6rem 0.75rem;
+  }
+
+  .week-pill .pill-hours strong {
+    font-size: 1.1rem;
+  }
+
+  .save-status {
+    text-align: left;
+  }
+
+  .submit-bar,
+  .submit-bar > button {
+    width: 100%;
+  }
+
+  .floating input,
+  .floating textarea {
+    font-size: 16px;
+  }
+}

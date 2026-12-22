@@ -3,7 +3,10 @@ import type { ReactNode } from "react";
 
 import { logoutAction } from "@/app/actions";
 import { requireAdmin, requireUser } from "@/lib/auth";
+import { formatHours } from "@/lib/format";
 import type { User } from "@/lib/types";
+
+import { MainNav } from "./main-nav";
 
 /**
  * Comprueba la sesión (y el rol, si hace falta) y pinta la cabecera común.
@@ -23,22 +26,11 @@ export async function AuthedPage({
         <Link href="/" className="brand">
           Imputación de horas
         </Link>
-        <nav aria-label="Principal">
-          <Link href="/">Inicio</Link>
-          <Link href="/resumen">Resumen</Link>
-          {user.rol === "admin" && (
-            <>
-              <Link href="/admin/proyectos">Proyectos</Link>
-              <Link href="/admin/usuarios">Usuarios</Link>
-              <Link href="/admin/semanas">Semanas</Link>
-              <Link href="/admin/imputaciones">Imputaciones</Link>
-            </>
-          )}
-        </nav>
+        <MainNav admin={user.rol === "admin"} />
         <div className="who">
           <span>
             {user.nombre}
-            {user.rol === "admin" && " (admin)"}
+            {user.rol === "admin" && " (admin)"} · jornada {formatHours(user.jornada_diaria)}
           </span>
           <form action={logoutAction}>
             <button type="submit" className="link">

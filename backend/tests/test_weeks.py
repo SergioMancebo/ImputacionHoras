@@ -26,8 +26,7 @@ from tests.time_fixtures import (
     Headers,
     create,
     entry,
-    submit_week,
-    user_id,
+    submit,
 )
 
 
@@ -40,7 +39,6 @@ def test_semana_vacia_tiene_los_7_dias_a_cero_y_esta_en_borrador(
     body = response.json()
     assert body["estado"] == "draft"
     assert body["hoy"] == TODAY.isoformat()
-    assert body["submitted_at"] is None
     assert body["jornada_diaria"] == "8.00"
     assert [d["date"] for d in body["days"]] == [
         d.isoformat() for d in week_days(MONDAY)
@@ -54,8 +52,8 @@ def test_semana_con_imputaciones_y_totales(
     client: TestClient, admin_headers: Headers, employee_headers: Headers, catalog
 ) -> None:
     create(client, employee_headers, entry(catalog, hours="2.5"))
-    create(client, employee_headers, entry(catalog, hours="3", task="desarrollo"))
-    create(client, employee_headers, entry(catalog, hours="2.5", task="reuniones"))
+    create(client, employee_headers, entry(catalog, hours="3", partida="desarrollo"))
+    create(client, employee_headers, entry(catalog, hours="2.5", partida="reuniones"))
     create(client, employee_headers, entry(catalog, day=TUESDAY, hours="9"))
     # Fuera de la semana o de otro usuario: no cuentan.
     create(client, employee_headers, entry(catalog, day=MONDAY - timedelta(days=1)))
@@ -72,25 +70,30 @@ def test_semana_con_imputaciones_y_totales(
     assert body["total"] == "17.00"
     assert len(body["entries"]) == 4
     first = body["entries"][0]
-    assert (first["project_nombre"], first["task_nombre"], first["hours"]) == (
+    assert (first["project_nombre"], first["partida_codigo"], first["hours"]) == (
         "Web cliente A",
-        "Diseño",
+        "101",
         "2.50",
     )
 
 
-def test_semana_enviada_se_indica(
-    client: TestClient, employee_headers: Headers, engine: Engine
+def test_el_estado_de_la_semana_sale_de_sus_imputaciones(
+    client: TestClient, employee_headers: Headers, catalog
 ) -> None:
-    submit_week(engine, user_id(client, employee_headers))
+    def estado(monday: date = MONDAY) -> str:
+        return client.get(f"/weeks/{monday}", headers=employee_headers).json()["estado"]
 
-    body = client.get(f"/weeks/{MONDAY}", headers=employee_headers).json()
+    lunes = create(client, employee_headers, entry(catalog))
+    martes = create(client, employee_headers, entry(catalog, day=TUESDAY))
+    create(client, employee_headers, entry(catalog, day=LAST_WEEK))
+    assert estado() == "draft"
 
-    assert body["estado"] == "submitted"
-    assert (
-        client.get(f"/weeks/{LAST_WEEK}", headers=employee_headers).json()["estado"]
-        == "draft"
-    )
+    submit(client, employee_headers, lunes["id"])
+    assert estado() == "partial"
+
+    submit(client, employee_headers, martes["id"])
+    assert estado() == "submitted"
+    assert estado(LAST_WEEK) == "draft"
 
 
 @pytest.mark.parametrize("param", [TUESDAY.isoformat(), "2026-13-01", "lunes"])
@@ -132,7 +135,7 @@ def test_dos_altas_a_la_vez_no_se_pasan_del_tope(
 
         def second_request() -> None:
             try:
-                service.create_entry(db2, ana_2, EntryIn(**data), TODAY)
+                service.create_entry(db2, ana_2, EntryIn(**data))
             except service.EntryError as exc:
                 errors.append(exc)
 
@@ -141,7 +144,7 @@ def test_dos_altas_a_la_vez_no_se_pasan_del_tope(
         time.sleep(0.5)
         assert worker.is_alive(), "la segunda petición debería estar esperando"
 
-        service.create_entry(db1, ana_1, EntryIn(**data), TODAY)  # hace commit
+        service.create_entry(db1, ana_1, EntryIn(**data))  # hace commit
         worker.join(timeout=10)
 
         assert not worker.is_alive()

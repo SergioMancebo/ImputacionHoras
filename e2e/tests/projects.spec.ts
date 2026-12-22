@@ -1,10 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { login, loginAsAdmin, uniqueEmail } from "./helpers";
-
-function uniqueName(prefix: string): string {
-  return `${prefix} ${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-}
+import { expectHome, login, loginAsAdmin, uniqueEmail, uniqueName } from "./helpers";
 
 async function createProject(page: Page, nombre: string) {
   const form = page.getByRole("form", { name: "Nuevo proyecto" });
@@ -12,54 +8,62 @@ async function createProject(page: Page, nombre: string) {
   await form.getByLabel("Cliente o departamento").fill("Cliente E2E");
   await form.getByRole("button", { name: "Crear proyecto" }).click();
   await expect(form.getByRole("status")).toHaveText(`Proyecto «${nombre}» creado`);
+  await page.getByRole("navigation", { name: "Proyectos" }).getByRole("link", { name: nombre }).click();
   return page.getByRole("region", { name: nombre });
 }
 
-test("el admin crea un proyecto con dos tareas, ve la suma y desactiva una", async ({
+test("el admin crea un proyecto con un capítulo y dos partidas, ve la suma y desactiva una", async ({
   page,
 }) => {
   const nombre = uniqueName("Web E2E");
   await loginAsAdmin(page);
   await page.getByRole("link", { name: "Proyectos" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Proyectos y tareas");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Proyectos, capítulos y partidas",
+  );
 
   const card = await createProject(page, nombre);
   await expect(card.getByLabel("Total estimado")).toHaveText("Estimado: 0 h");
+  const addChapter = card.getByRole("form", { name: "Nuevo capítulo" });
+  await addChapter.getByLabel("Código del nuevo capítulo").fill("2");
+  await addChapter.getByLabel("Descripción").fill("ALBAÑILERÍA");
+  await addChapter.getByRole("button", { name: "Añadir capítulo" }).click();
+  await card.getByRole("button", { name: "2 · ALBAÑILERÍA" }).click();
+  const chapter = card.getByRole("region", { name: "2 · ALBAÑILERÍA" });
 
-  for (const [tarea, horas] of [
-    ["Diseño", "40"],
-    ["Desarrollo", "12,5"],
+  for (const [codigo, descripcion, horas] of [
+    ["201", "Diseño", "40"],
+    ["202", "Desarrollo", "12,5"],
+    ["203", "Sin estimar", ""],
   ]) {
-    const add = card.getByRole("form", { name: "Nueva tarea" });
-    await add.getByLabel("Nueva tarea").fill(tarea);
-    await add.getByLabel("Horas estimadas").fill(horas.replace(",", "."));
-    await add.getByRole("button", { name: "Añadir tarea" }).click();
-    await expect(card.getByRole("row", { name: tarea })).toBeVisible();
+    const add = chapter.getByRole("form", { name: "Nueva partida" });
+    await add.getByLabel("Código de la nueva partida").fill(codigo);
+    await add.getByLabel("Descripción").fill(descripcion);
+    await add.getByLabel("Horas estimadas (opcional)").fill(horas);
+    await add.getByRole("button", { name: "Añadir partida" }).click();
+    await expect(chapter.getByRole("row", { name: `${codigo} ${descripcion}` })).toBeVisible();
   }
   await expect(card.getByLabel("Total estimado")).toHaveText("Estimado: 52,5 h");
+  await expect(chapter).toContainText("3 partidas · estimado 52,5 h");
 
-  const diseno = card.getByRole("row", { name: "Diseño" });
-  await diseno.getByLabel("Estado de la tarea").selectOption("false");
+  const diseno = chapter.getByRole("row", { name: "201 Diseño" });
+  await diseno.getByLabel("Estado de la partida").selectOption("false");
   await diseno.getByRole("button", { name: "Guardar" }).click();
-  await expect(diseno.getByRole("status")).toHaveText("Tarea guardada");
+  await expect(diseno.getByRole("status")).toHaveText("Partida guardada");
+  // La inactiva sigue sumando en el total, pero no en el de activas.
+  await expect(card.getByLabel("Total estimado")).toHaveText("Estimado: 52,5 h (activas: 12,5 h)");
 
-  // La tarea inactiva sigue sumando en el total, pero no en el de activas.
-  await expect(card.getByLabel("Total estimado")).toHaveText(
-    "Estimado: 52,5 h (activas: 12,5 h)",
-  );
-  await expect(diseno.getByLabel("Estado de la tarea")).toHaveValue("false");
-  await expect(
-    card.getByRole("row", { name: "Desarrollo" }).getByLabel("Estado de la tarea"),
-  ).toHaveValue("true");
+  // Un código repetido en el proyecto da error y no cambia nada.
+  const otra = chapter.getByRole("row", { name: "202 Desarrollo" });
+  await otra.getByLabel("Código de la partida").fill("201");
+  await otra.getByRole("button", { name: "Guardar" }).click();
+  await expect(otra.getByRole("alert")).toBeVisible();
 
   await page.reload();
-  const recargada = page.getByRole("region", { name: nombre });
-  await expect(
-    recargada.getByRole("row", { name: "Diseño" }).getByLabel("Estado de la tarea"),
-  ).toHaveValue("false");
-  await expect(recargada.getByLabel("Total estimado")).toHaveText(
-    "Estimado: 52,5 h (activas: 12,5 h)",
-  );
+  await card.getByRole("button", { name: "2 · ALBAÑILERÍA" }).click();
+  await expect(diseno.getByLabel("Estado de la partida")).toHaveValue("false");
+  await expect(otra.getByLabel("Código de la partida")).toHaveValue("202");
+  await expect(otra.getByLabel("Horas estimadas")).toHaveValue("12,5");
 });
 
 test("el admin edita y desactiva un proyecto; un nombre repetido da error", async ({
@@ -74,7 +78,7 @@ test("el admin edita y desactiva un proyecto; un nombre repetido da error", asyn
   await datos.getByLabel("Estado").selectOption("false");
   await datos.getByRole("button", { name: "Guardar proyecto" }).click();
   await expect(datos.getByRole("status")).toHaveText("Proyecto guardado");
-  await expect(card.locator(".badge")).toHaveText("Inactivo");
+  await expect(card.locator(".project-head .badge")).toHaveText("Inactivo");
 
   const form = page.getByRole("form", { name: "Nuevo proyecto" });
   await form.getByLabel("Nombre").fill(nombre.toUpperCase());
@@ -96,7 +100,7 @@ test("un empleado no ve ni abre la gestión de proyectos", async ({ page }) => {
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
 
   await login(page, email, "sin-proyectos-1");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hola, Sin Proyectos");
+  await expectHome(page);
   await expect(page.getByRole("link", { name: "Proyectos" })).toHaveCount(0);
   await page.goto("/admin/proyectos");
   await expect(page).toHaveURL(/\/$/);

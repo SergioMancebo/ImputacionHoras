@@ -1,6 +1,6 @@
 """El esquema migrado coincide con los modelos y cumple las decisiones de PLAN.md."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
@@ -10,13 +10,14 @@ from sqlalchemy import Engine, Float, Numeric, inspect
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Base, Project, Task, TimeEntry, User, WeeklySubmission
+from app.models import Base, Chapter, Partida, Project, TimeEntry, User
 
-TABLAS = {"users", "projects", "tasks", "weekly_submissions", "time_entries"}
+TABLAS = {"users", "projects", "chapters", "partidas", "time_entries"}
 
 
-def test_migracion_crea_todas_las_tablas(engine: Engine) -> None:
-    assert set(inspect(engine).get_table_names()) >= TABLAS
+def test_migracion_deja_las_tablas_del_modelo(engine: Engine) -> None:
+    # Exactamente estas: las tablas antiguas ya no están.
+    assert set(inspect(engine).get_table_names()) == TABLAS | {"alembic_version"}
 
 
 def test_modelos_y_migracion_no_difieren(engine: Engine) -> None:
@@ -29,7 +30,7 @@ def test_modelos_y_migracion_no_difieren(engine: Engine) -> None:
     ("tabla", "columna", "precision", "escala"),
     [
         ("users", "jornada_diaria", 4, 2),
-        ("tasks", "horas_estimadas", 6, 2),
+        ("partidas", "horas_estimadas", 6, 2),
         ("time_entries", "hours", 4, 2),
     ],
 )
@@ -75,83 +76,94 @@ def test_email_unico(session: Session) -> None:
         _usuario(session)
 
 
-def test_semana_debe_empezar_en_lunes(session: Session) -> None:
-    user = _usuario(session)
-    session.add(WeeklySubmission(user_id=user.id, week_start_date=date(2026, 12, 14)))
-    session.flush()  # lunes: válido
-
-    session.add(WeeklySubmission(user_id=user.id, week_start_date=date(2026, 12, 15)))
-    with pytest.raises(IntegrityError):
-        session.flush()
-
-
-def test_una_sola_fila_por_usuario_y_semana(session: Session) -> None:
-    user = _usuario(session)
-    for _ in range(2):
-        session.add(
-            WeeklySubmission(user_id=user.id, week_start_date=date(2026, 12, 14))
-        )
-    with pytest.raises(IntegrityError):
-        session.flush()
-
-
-def test_imputacion_exige_tarea_del_mismo_proyecto(session: Session) -> None:
-    user = _usuario(session)
-    web = Project(nombre="Web", cliente_departamento="Cliente A")
-    interno = Project(nombre="Interno", cliente_departamento="Empresa")
-    session.add_all([web, interno])
+def _proyecto(session: Session, nombre: str = "Web") -> Project:
+    project = Project(nombre=nombre, cliente_departamento="Cliente A")
+    session.add(project)
     session.flush()
-    diseno = Task(project_id=web.id, nombre="Diseño", horas_estimadas=Decimal("10"))
-    session.add(diseno)
-    session.flush()
+    return project
 
-    ok = TimeEntry(
+
+def _capitulo(session: Session, project: Project, codigo: str = "1") -> Chapter:
+    chapter = Chapter(project_id=project.id, codigo=codigo, descripcion="General")
+    session.add(chapter)
+    session.flush()
+    return chapter
+
+
+def _partida(session: Session, chapter: Chapter, codigo: str = "101", **extra):
+    values = {"project_id": chapter.project_id, "chapter_id": chapter.id, **extra}
+    partida = Partida(codigo=codigo, descripcion="Diseño", **values)
+    session.add(partida)
+    session.flush()
+    return partida
+
+
+def _imputacion(user: User, project: Project, partida: Partida, **extra) -> TimeEntry:
+    return TimeEntry(
         user_id=user.id,
-        project_id=web.id,
-        task_id=diseno.id,
+        project_id=project.id,
+        partida_id=partida.id,
         date=date(2026, 12, 14),
         hours=Decimal("2.50"),
+        **extra,
     )
+
+
+def test_imputacion_exige_partida_del_mismo_proyecto(session: Session) -> None:
+    user = _usuario(session)
+    web, interno = _proyecto(session), _proyecto(session, "Interno")
+    diseno = _partida(session, _capitulo(session, web))
+
+    ok = _imputacion(user, web, diseno)
     session.add(ok)
     session.flush()
     session.refresh(ok)
-    assert ok.hours == Decimal("2.50")
+    assert (ok.hours, ok.status) == (Decimal("2.50"), "draft")
     assert ok.created_at is not None
 
-    session.add(
-        TimeEntry(
-            user_id=user.id,
-            project_id=interno.id,
-            task_id=diseno.id,
-            date=date(2026, 12, 14),
-            hours=Decimal("1"),
-        )
-    )
+    session.add(_imputacion(user, interno, diseno))
+    with pytest.raises(IntegrityError):
+        session.flush()
+
+
+def test_partida_exige_capitulo_del_mismo_proyecto(session: Session) -> None:
+    web, interno = _proyecto(session), _proyecto(session, "Interno")
+    capitulo = _capitulo(session, web)
+
+    with pytest.raises(IntegrityError):
+        _partida(session, capitulo, project_id=interno.id)
+
+
+@pytest.mark.parametrize(
+    "extra", [{"status": "otro"}, {"submitted_at": datetime(2026, 12, 14, tzinfo=UTC)}]
+)
+def test_estado_de_la_imputacion_coherente(session: Session, extra: dict) -> None:
+    user, web = _usuario(session), _proyecto(session)
+    diseno = _partida(session, _capitulo(session, web))
+
+    session.add(_imputacion(user, web, diseno, **extra))
     with pytest.raises(IntegrityError):
         session.flush()
 
 
 def test_bd_impide_proyectos_con_el_mismo_nombre(session: Session) -> None:
-    session.add(Project(nombre="Web", cliente_departamento="A"))
-    session.flush()
-    session.add(Project(nombre="WEB", cliente_departamento="B"))
+    _proyecto(session, "Web")
     with pytest.raises(IntegrityError):
-        session.flush()
+        _proyecto(session, "WEB")
 
 
-def test_bd_impide_tareas_repetidas_en_un_proyecto(session: Session) -> None:
-    web = Project(nombre="Web", cliente_departamento="A")
-    otro = Project(nombre="Otro", cliente_departamento="B")
-    session.add_all([web, otro])
-    session.flush()
-    session.add_all(
-        [
-            Task(project_id=web.id, nombre="Diseño"),
-            Task(project_id=otro.id, nombre="Diseño"),
-        ]
-    )
-    session.flush()  # mismo nombre en proyectos distintos: válido
-
-    session.add(Task(project_id=web.id, nombre="diseño"))
+def test_codigo_de_capitulo_unico_en_su_proyecto(session: Session) -> None:
+    web = _proyecto(session)
+    _capitulo(session, web)
+    _capitulo(session, _proyecto(session, "Otro"))  # en otro proyecto, sí
     with pytest.raises(IntegrityError):
-        session.flush()
+        _capitulo(session, web)
+
+
+def test_codigo_de_partida_unico_en_todo_el_proyecto(session: Session) -> None:
+    web = _proyecto(session)
+    uno, dos = _capitulo(session, web, "1"), _capitulo(session, web, "2")
+    _partida(session, uno, "101")
+    _partida(session, uno, "102")  # la descripción sí se puede repetir
+    with pytest.raises(IntegrityError):
+        _partida(session, dos, "101")

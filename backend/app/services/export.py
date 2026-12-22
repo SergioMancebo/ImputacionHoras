@@ -5,7 +5,8 @@
 - XLSX: fechas como fecha real y horas como número con formato 0,00.
 - Contra la inyección de fórmulas: en CSV, los textos que empiezan por
   = + - @ (o tabulador / retorno) llevan delante un apóstrofo; en XLSX se
-  guardan siempre como texto, nunca como fórmula.
+  guardan siempre como texto, nunca como fórmula. Los códigos también son
+  texto, para no perder los ceros de «00».
 """
 
 import csv
@@ -15,7 +16,7 @@ from datetime import date
 from openpyxl import Workbook
 from openpyxl.styles import Font
 
-from app.models import WeekStatus
+from app.models import EntryStatus
 from app.schemas.admin import AdminEntryOut
 
 HEADERS = [
@@ -24,14 +25,18 @@ HEADERS = [
     "Email",
     "Proyecto",
     "Cliente/Departamento",
-    "Tarea",
+    "Código capítulo",
+    "Capítulo",
+    "Código partida",
+    "Partida",
     "Horas",
     "Descripción",
-    "Estado de la semana",
+    "Estado",
 ]
+HOURS_COLUMN = HEADERS.index("Horas") + 1
 ESTADO_TEXT = {
-    WeekStatus.SUBMITTED.value: "Enviada",
-    WeekStatus.DRAFT.value: "Borrador",
+    EntryStatus.SUBMITTED.value: "Enviada",
+    EntryStatus.DRAFT.value: "Borrador",
 }
 _FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 
@@ -47,7 +52,10 @@ def _texts(e: AdminEntryOut) -> list[str]:
         e.user_email,
         e.project_nombre,
         e.cliente_departamento,
-        e.task_nombre,
+        e.chapter_codigo,
+        e.chapter_descripcion,
+        e.partida_codigo,
+        e.partida_descripcion,
     ]
 
 
@@ -62,7 +70,7 @@ def to_csv(entries: list[AdminEntryOut]) -> bytes:
                 *(safe_text(t) for t in _texts(e)),
                 f"{e.hours:.2f}".replace(".", ","),
                 safe_text(e.description),
-                ESTADO_TEXT[e.estado],
+                ESTADO_TEXT[e.status],
             ]
         )
     return buffer.getvalue().encode("utf-8-sig")
@@ -76,18 +84,18 @@ def to_xlsx(entries: list[AdminEntryOut]) -> bytes:
     for cell in sheet[1]:
         cell.font = Font(bold=True)
     for row, e in enumerate(entries, start=2):
-        values = [e.date, *_texts(e), e.hours, e.description, ESTADO_TEXT[e.estado]]
+        values = [e.date, *_texts(e), e.hours, e.description, ESTADO_TEXT[e.status]]
         for col, value in enumerate(values, start=1):
             cell = sheet.cell(row=row, column=col, value=value)
             if isinstance(value, str):
                 cell.data_type = "s"  # texto siempre, aunque empiece por «=»
         sheet.cell(row=row, column=1).number_format = "DD/MM/YYYY"
-        sheet.cell(row=row, column=7).number_format = "0.00"
+        sheet.cell(row=row, column=HOURS_COLUMN).number_format = "0.00"
     sheet.freeze_panes = "A2"
     sheet.auto_filter.ref = sheet.dimensions
-    widths = [12, 22, 28, 26, 22, 20, 8, 40, 18]
-    for letter, width in zip("ABCDEFGHI", widths, strict=True):
-        sheet.column_dimensions[letter].width = width
+    widths = [12, 22, 28, 26, 22, 16, 32, 15, 40, 8, 40, 12]
+    for cell, width in zip(sheet[1], widths, strict=True):
+        sheet.column_dimensions[cell.column_letter].width = width
     buffer = io.BytesIO()
     workbook.save(buffer)
     return buffer.getvalue()

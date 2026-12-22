@@ -14,3 +14,5 @@ out/
 .pytest_cache/
 .ruff_cache/
 *.tsbuildinfo
+# Excel de la empresa: el repo es público
+Documentacion/

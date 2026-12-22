@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { login, loginAsAdmin, uniqueEmail } from "./helpers";
+import { expectHome, login, loginAsAdmin, uniqueEmail } from "./helpers";
 
 test("el admin da de alta un empleado, que entra sin acceso a lo de admin", async ({
   page,
@@ -24,8 +24,8 @@ test("el admin da de alta un empleado, que entra sin acceso a lo de admin", asyn
 
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
   await login(page, email, "empleado-pass-1");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hola, Empleado E2E");
-  await expect(page.getByText("7,5 h")).toBeVisible();
+  await expectHome(page);
+  await expect(page.getByRole("banner")).toContainText("Empleado E2E · jornada 7,5 h");
   await expect(page.getByRole("link", { name: "Usuarios" })).toHaveCount(0);
 
   await page.goto("/admin/usuarios");

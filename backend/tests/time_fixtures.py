@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.clock import today_local
 from app.main import app
-from app.models import Project, Task, WeeklySubmission, WeekStatus
+from app.models import Chapter, Partida, Project
 
 TODAY = date(2026, 12, 16)
 MONDAY = date(2026, 12, 14)
@@ -28,9 +28,12 @@ Headers = dict[str, str]
 @dataclass
 class Catalog:
     web: int
+    web_general: int
+    web_obra: int
     diseno: int
     desarrollo: int
     interno: int
+    interno_general: int
     reuniones: int
 
 
@@ -41,34 +44,61 @@ def fixed_today() -> Iterator[None]:
     app.dependency_overrides.pop(today_local, None)
 
 
+def _chapter(db: Session, project: Project, codigo: str, descripcion: str) -> Chapter:
+    chapter = Chapter(project_id=project.id, codigo=codigo, descripcion=descripcion)
+    db.add(chapter)
+    db.flush()
+    return chapter
+
+
+def _partida(db: Session, chapter: Chapter, codigo: str, descripcion: str) -> int:
+    partida = Partida(
+        project_id=chapter.project_id,
+        chapter_id=chapter.id,
+        codigo=codigo,
+        descripcion=descripcion,
+    )
+    db.add(partida)
+    db.flush()
+    return partida.id
+
+
 @pytest.fixture
 def catalog(engine: Engine) -> Catalog:
+    """Web cliente A: 1 General (101 Diseño) y 2 Obra (201 Desarrollo).
+    Interno: 1 General (101 Reuniones)."""
     with Session(engine) as db:
         web = Project(nombre="Web cliente A", cliente_departamento="Cliente A")
         interno = Project(nombre="Interno", cliente_departamento="Dirección")
         db.add_all([web, interno])
         db.flush()
-        diseno = Task(project_id=web.id, nombre="Diseño")
-        desarrollo = Task(project_id=web.id, nombre="Desarrollo")
-        reuniones = Task(project_id=interno.id, nombre="Reuniones")
-        db.add_all([diseno, desarrollo, reuniones])
+        web_general = _chapter(db, web, "1", "General")
+        web_obra = _chapter(db, web, "2", "Obra")
+        interno_general = _chapter(db, interno, "1", "General")
+        result = Catalog(
+            web=web.id,
+            web_general=web_general.id,
+            web_obra=web_obra.id,
+            diseno=_partida(db, web_general, "101", "Diseño"),
+            desarrollo=_partida(db, web_obra, "201", "Desarrollo"),
+            interno=interno.id,
+            interno_general=interno_general.id,
+            reuniones=_partida(db, interno_general, "101", "Reuniones"),
+        )
         db.commit()
-        return Catalog(web.id, diseno.id, desarrollo.id, interno.id, reuniones.id)
+        return result
 
 
 def entry(
     catalog: Catalog,
     day: date = MONDAY,
     hours="2.5",
-    task: str = "diseno",
+    partida: str = "diseno",
     description: str = "",
 ) -> dict:
-    task_id = getattr(catalog, task)
-    project_id = catalog.interno if task == "reuniones" else catalog.web
     return {
         "date": day.isoformat(),
-        "project_id": project_id,
-        "task_id": task_id,
+        "partida_id": getattr(catalog, partida),
         "hours": hours,
         "description": description,
     }
@@ -90,15 +120,12 @@ def set_active(engine: Engine, model, obj_id: int, activo: bool) -> None:
         db.commit()
 
 
-def submit_week(engine: Engine, user_id: int, monday: date = MONDAY) -> None:
-    """Marca la semana como enviada directamente en la base de datos."""
-    with Session(engine) as db:
-        db.add(
-            WeeklySubmission(
-                user_id=user_id, week_start_date=monday, estado=WeekStatus.SUBMITTED
-            )
-        )
-        db.commit()
+def submit(client: TestClient, h: Headers, *ids: int):
+    return client.post("/time-entries/submit", headers=h, json={"ids": list(ids)})
+
+
+def reopen(client: TestClient, h: Headers, *ids: int):
+    return client.post("/admin/entries/reopen", headers=h, json={"ids": list(ids)})
 
 
 def user_id(client: TestClient, h: Headers) -> int:

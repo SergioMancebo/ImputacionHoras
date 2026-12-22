@@ -1,29 +1,37 @@
-"""Catálogo de proyectos y tareas. Las horas estimadas de un proyecto son
-siempre la suma calculada de las de sus tareas."""
+"""Catálogo Proyecto > Capítulo > Partida. Las horas estimadas de un capítulo o
+de un proyecto son siempre la suma calculada de las de sus partidas."""
 
+from collections.abc import Iterable
 from decimal import Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models import Project, Task
+from app.models import Chapter, Partida, Project
 from app.schemas.catalog import (
+    CatalogChapter,
+    CatalogPartida,
     CatalogProject,
-    CatalogTask,
+    ChapterCreate,
+    ChapterOut,
+    ChapterUpdate,
+    PartidaCreate,
+    PartidaOut,
+    PartidaUpdate,
     ProjectCreate,
     ProjectOut,
     ProjectUpdate,
-    TaskCreate,
-    TaskOut,
-    TaskUpdate,
 )
+from app.services.codes import code_key
+
+ZERO = Decimal("0.00")
 
 
 class CatalogError(Exception):
     """Error de negocio con un mensaje para mostrar al usuario."""
 
 
-class DuplicateNameError(CatalogError):
+class DuplicateError(CatalogError):
     pass
 
 
@@ -31,43 +39,66 @@ class NotFoundError(CatalogError):
     pass
 
 
-def estimated_totals(tasks: list[Task]) -> tuple[Decimal, Decimal]:
-    """(total de todas las tareas, total solo de las activas)."""
-    total = sum((t.horas_estimadas for t in tasks), Decimal("0.00"))
-    active = sum((t.horas_estimadas for t in tasks if t.activo), Decimal("0.00"))
-    return total, active
+def by_code[T: (Chapter, Partida)](items: Iterable[T]) -> list[T]:
+    return sorted(items, key=lambda item: code_key(item.codigo))
+
+
+def estimated_total(partidas: Iterable[Partida]) -> Decimal:
+    """Suma de estimadas; una partida sin estimación cuenta como 0."""
+    return sum((p.horas_estimadas or ZERO for p in partidas), ZERO)
+
+
+def chapter_out(chapter: Chapter) -> ChapterOut:
+    return ChapterOut(
+        id=chapter.id,
+        project_id=chapter.project_id,
+        codigo=chapter.codigo,
+        descripcion=chapter.descripcion,
+        activo=chapter.activo,
+        horas_estimadas_total=estimated_total(chapter.partidas),
+        partidas=[PartidaOut.model_validate(p) for p in by_code(chapter.partidas)],
+    )
 
 
 def project_out(project: Project) -> ProjectOut:
-    total, active = estimated_totals(project.tasks)
+    active = [p for c in project.chapters if c.activo for p in c.partidas if p.activo]
     return ProjectOut(
         id=project.id,
         nombre=project.nombre,
         cliente_departamento=project.cliente_departamento,
         activo=project.activo,
-        horas_estimadas_total=total,
-        horas_estimadas_activas=active,
-        tasks=[TaskOut.model_validate(t) for t in project.tasks],
+        horas_estimadas_total=estimated_total(
+            p for c in project.chapters for p in c.partidas
+        ),
+        horas_estimadas_activas=estimated_total(active),
+        chapters=[chapter_out(c) for c in by_code(project.chapters)],
     )
 
 
-def _projects_query():
+def projects_query():
     return (
         select(Project)
-        .options(selectinload(Project.tasks))
+        .options(selectinload(Project.chapters).selectinload(Chapter.partidas))
         .order_by(func.lower(Project.nombre), Project.id)
     )
 
 
 def list_projects(db: Session) -> list[ProjectOut]:
-    return [project_out(p) for p in db.scalars(_projects_query())]
+    return [project_out(p) for p in db.scalars(projects_query())]
 
 
 def get_project(db: Session, project_id: int) -> Project:
-    project = db.scalar(_projects_query().where(Project.id == project_id))
+    project = db.scalar(projects_query().where(Project.id == project_id))
     if project is None:
         raise NotFoundError("Proyecto no encontrado")
     return project
+
+
+def _saved(db: Session, project_id: int) -> ProjectOut:
+    """Confirma los cambios y devuelve el proyecto entero con sus totales."""
+    db.commit()
+    db.expire_all()
+    return project_out(get_project(db, project_id))
 
 
 def _check_project_name(db: Session, nombre: str, exclude_id: int | None) -> None:
@@ -75,27 +106,37 @@ def _check_project_name(db: Session, nombre: str, exclude_id: int | None) -> Non
     if exclude_id is not None:
         query = query.where(Project.id != exclude_id)
     if db.scalar(query) is not None:
-        raise DuplicateNameError("Ya existe un proyecto con ese nombre")
+        raise DuplicateError("Ya existe un proyecto con ese nombre")
 
 
-def _check_task_name(
-    db: Session, project_id: int, nombre: str, exclude_id: int | None
+def _check_code(
+    db: Session,
+    model: type[Chapter] | type[Partida],
+    project_id: int,
+    codigo: str,
+    exclude_id: int | None = None,
 ) -> None:
-    query = select(Task.id).where(
-        Task.project_id == project_id, func.lower(Task.nombre) == nombre.lower()
+    query = select(model.id).where(
+        model.project_id == project_id, func.upper(model.codigo) == codigo.upper()
     )
     if exclude_id is not None:
-        query = query.where(Task.id != exclude_id)
+        query = query.where(model.id != exclude_id)
     if db.scalar(query) is not None:
-        raise DuplicateNameError("Ese proyecto ya tiene una tarea con ese nombre")
+        what = "un capítulo" if model is Chapter else "una partida"
+        raise DuplicateError(f"Ese proyecto ya tiene {what} con el código {codigo}")
+
+
+def _apply(item: Project | Chapter | Partida, changes: dict) -> None:
+    for field, value in changes.items():
+        setattr(item, field, value)
 
 
 def create_project(db: Session, data: ProjectCreate) -> ProjectOut:
     _check_project_name(db, data.nombre, None)
     project = Project(**data.model_dump())
     db.add(project)
-    db.commit()
-    return project_out(get_project(db, project.id))
+    db.flush()
+    return _saved(db, project.id)
 
 
 def update_project(db: Session, project_id: int, data: ProjectUpdate) -> ProjectOut:
@@ -103,45 +144,87 @@ def update_project(db: Session, project_id: int, data: ProjectUpdate) -> Project
     changes = data.model_dump(exclude_unset=True, exclude_none=True)
     if "nombre" in changes:
         _check_project_name(db, changes["nombre"], project.id)
-    for field, value in changes.items():
-        setattr(project, field, value)
-    db.commit()
-    return project_out(get_project(db, project_id))
+    _apply(project, changes)
+    return _saved(db, project_id)
 
 
-def create_task(db: Session, project_id: int, data: TaskCreate) -> ProjectOut:
-    """Crea la tarea dentro de su proyecto y devuelve el proyecto con el total."""
+def create_chapter(db: Session, project_id: int, data: ChapterCreate) -> ProjectOut:
     get_project(db, project_id)
-    _check_task_name(db, project_id, data.nombre, None)
-    db.add(Task(project_id=project_id, **data.model_dump()))
-    db.commit()
-    db.expire_all()
-    return project_out(get_project(db, project_id))
+    _check_code(db, Chapter, project_id, data.codigo)
+    db.add(Chapter(project_id=project_id, **data.model_dump()))
+    return _saved(db, project_id)
 
 
-def update_task(db: Session, task_id: int, data: TaskUpdate) -> ProjectOut:
-    task = db.get(Task, task_id)
-    if task is None:
-        raise NotFoundError("Tarea no encontrada")
+def _get_chapter(db: Session, chapter_id: int) -> Chapter:
+    chapter = db.get(Chapter, chapter_id)
+    if chapter is None:
+        raise NotFoundError("Capítulo no encontrado")
+    return chapter
+
+
+def update_chapter(db: Session, chapter_id: int, data: ChapterUpdate) -> ProjectOut:
+    chapter = _get_chapter(db, chapter_id)
     changes = data.model_dump(exclude_unset=True, exclude_none=True)
-    if "nombre" in changes:
-        _check_task_name(db, task.project_id, changes["nombre"], task.id)
-    for field, value in changes.items():
-        setattr(task, field, value)
-    db.commit()
-    db.expire_all()
-    return project_out(get_project(db, task.project_id))
+    if "codigo" in changes:
+        _check_code(db, Chapter, chapter.project_id, changes["codigo"], chapter.id)
+    _apply(chapter, changes)
+    return _saved(db, chapter.project_id)
+
+
+def create_partida(db: Session, chapter_id: int, data: PartidaCreate) -> ProjectOut:
+    chapter = _get_chapter(db, chapter_id)
+    _check_code(db, Partida, chapter.project_id, data.codigo)
+    db.add(
+        Partida(
+            project_id=chapter.project_id, chapter_id=chapter.id, **data.model_dump()
+        )
+    )
+    return _saved(db, chapter.project_id)
+
+
+def update_partida(db: Session, partida_id: int, data: PartidaUpdate) -> ProjectOut:
+    partida = db.get(Partida, partida_id)
+    if partida is None:
+        raise NotFoundError("Partida no encontrada")
+    # horas_estimadas en null es un cambio válido: quita la estimación.
+    changes = {
+        field: value
+        for field, value in data.model_dump(exclude_unset=True).items()
+        if value is not None or field == "horas_estimadas"
+    }
+    if "codigo" in changes:
+        _check_code(db, Partida, partida.project_id, changes["codigo"], partida.id)
+    _apply(partida, changes)
+    return _saved(db, partida.project_id)
+
+
+def _catalog_chapters(project: Project) -> list[CatalogChapter]:
+    chapters = [
+        CatalogChapter(
+            id=c.id,
+            codigo=c.codigo,
+            descripcion=c.descripcion,
+            partidas=[
+                CatalogPartida(id=p.id, codigo=p.codigo, descripcion=p.descripcion)
+                for p in by_code(c.partidas)
+                if p.activo
+            ],
+        )
+        for c in by_code(project.chapters)
+        if c.activo
+    ]
+    return [c for c in chapters if c.partidas]
 
 
 def active_catalog(db: Session) -> list[CatalogProject]:
-    """Proyectos activos con sus tareas activas, para los desplegables al imputar."""
-    projects = db.scalars(_projects_query().where(Project.activo.is_(True)))
-    return [
+    """Lo que se puede elegir al imputar: los tres niveles activos."""
+    projects = [
         CatalogProject(
             id=p.id,
             nombre=p.nombre,
             cliente_departamento=p.cliente_departamento,
-            tasks=[CatalogTask(id=t.id, nombre=t.nombre) for t in p.tasks if t.activo],
+            chapters=_catalog_chapters(p),
         )
-        for p in projects
+        for p in db.scalars(projects_query().where(Project.activo.is_(True)))
     ]
+    return [p for p in projects if p.chapters]

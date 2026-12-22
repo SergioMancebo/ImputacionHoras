@@ -1,6 +1,6 @@
 # Imputación de horas
 
-Aplicación web interna para registrar e imputar horas de trabajo a proyectos y tareas.
+Aplicación web interna para registrar e imputar horas de trabajo a las partidas de cada proyecto (Proyecto > Capítulo > Partida).
 
 - Qué hace la app: `docs/project-info.md`.
 - Qué está hecho y qué decisiones se tomaron: `PLAN.md`.
@@ -75,7 +75,15 @@ Datos de prueba (opcional). Se puede lanzar varias veces sin duplicar nada:
 .\.venv\Scripts\python.exe -m app.seed
 ```
 
-Crea 3 proyectos con sus tareas y los empleados `ana@example.com` y `luis@example.com`, con la contraseña `SEED_PASSWORD` de `.env`.
+Crea 3 proyectos pequeños, una «Obra de ejemplo» inventada con 3 capítulos y 5 partidas (de `backend/app/seed_data/estructura-ejemplo.xlsx`) y los empleados `ana@example.com` y `luis@example.com`, con la contraseña `SEED_PASSWORD` de `.env`.
+
+Los Excel reales van en `Documentacion/`, que git ignora porque el repo es público. Para cargar la estructura de una obra desde un Excel con dos columnas, código y descripción (los códigos hasta 99 son capítulos y, debajo de cada uno, van sus partidas):
+
+```powershell
+.\.venv\Scripts\python.exe -m app.import_estructura "..\Documentacion\estructura.xlsx" --proyecto "Nombre de la obra" --cliente "Cliente"
+```
+
+Se puede repetir: añade lo nuevo y actualiza descripciones, sin duplicar ni borrar nada y sin tocar horas estimadas ni estados.
 
 Arranca la API:
 
@@ -105,12 +113,12 @@ Abre <http://localhost:3000>.
 Qué puede hacer cada uno:
 
 - **Empleado:**
-  - **Inicio:** su semana, con imputar, editar, borrar y enviar.
+  - **Inicio:** la matriz de su semana. Se guarda sola al salir de cada celda; se envían solo las imputaciones marcadas.
   - **Resumen:** totales semanales y mensuales.
 - **Administrador:** además de lo anterior,
-  - **Proyectos:** gestión del catálogo.
+  - **Proyectos:** gestión del catálogo: proyectos, capítulos y partidas.
   - **Usuarios:** gestión del equipo.
-  - **Semanas:** semanas pendientes y enviadas de todo el equipo; enviar en nombre de alguien y devolver a borrador.
+  - **Envíos:** imputaciones pendientes y enviadas de todo el equipo; enviar las seleccionadas en nombre de alguien o devolverlas a borrador.
   - **Imputaciones:** filtros, consumidas frente a estimadas y descargas CSV y XLSX.
 
 ## Cómo se prueba

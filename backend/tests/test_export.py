@@ -43,15 +43,18 @@ def test_csv_para_excel_en_español(
         "ana@example.com",
         "Web cliente A",
         "Cliente A",
+        "1",
+        "General",
+        "101",
         "Diseño",
         "4,00",
         "nov",
         "Borrador",
     ]
     assert len(rows) == 6
-    formula = next(r for r in rows if r[1] == "Ana" and r[6] == "6,50")
-    assert formula[7] == "'=1+1"  # la fórmula llega como texto
-    assert formula[8] == "Enviada"
+    formula = next(r for r in rows if r[1] == "Ana" and r[9] == "6,50")
+    assert formula[10] == "'=1+1"  # la fórmula llega como texto
+    assert formula[11] == "Enviada"
 
 
 def test_xlsx_con_fechas_y_horas_reales(
@@ -74,13 +77,15 @@ def test_xlsx_con_fechas_y_horas_reales(
     rows = list(sheet.iter_rows(values_only=True))
     assert list(rows[0]) == HEADERS
     assert len(rows) == 6
-    date_cell, hours_cell = sheet["A2"], sheet["G2"]
+    date_cell, hours_cell = sheet["A2"], sheet["J2"]
     assert date_cell.value == datetime(2026, 11, 20)
     assert date_cell.number_format == "DD/MM/YYYY"
+    # Los códigos son texto, no números.
+    assert (sheet["F2"].value, sheet["H2"].value) == ("1", "101")
     assert hours_cell.value == 4 and hours_cell.number_format == "0.00"
-    formula = next(row for row in sheet.iter_rows(min_row=2) if row[7].value == "=1+1")
-    assert formula[7].data_type == "s"  # texto, no fórmula
-    assert formula[8].value == "Enviada"
+    formula = next(row for row in sheet.iter_rows(min_row=2) if row[10].value == "=1+1")
+    assert formula[10].data_type == "s"  # texto, no fórmula
+    assert formula[11].value == "Enviada"
 
 
 def test_la_exportacion_respeta_los_filtros_de_la_pantalla(
@@ -93,13 +98,14 @@ def test_la_exportacion_respeta_los_filtros_de_la_pantalla(
         QUERY,
         f"{QUERY}&user_id={team['ana']}&estado=draft",
         f"project_id={catalog.web}",
-        f"desde=2026-12-14&hasta=2026-12-14&task_id={catalog.desarrollo}",
+        f"desde=2026-12-14&hasta=2026-12-14&partida_id={catalog.desarrollo}",
         f"{QUERY}&estado=submitted",
     ]:
         screen = client.get(f"/admin/entries?{query}&limit=500", headers=admin_headers)
         entries = screen.json()["entries"]
         expected = [
-            [e["date"], e["user_email"], e["task_nombre"], e["hours"]] for e in entries
+            [e["date"], e["user_email"], e["partida_codigo"], e["hours"]]
+            for e in entries
         ]
 
         rows = csv_rows(download(client, admin_headers, "csv", query).content)[1:]
@@ -112,12 +118,12 @@ def test_la_exportacion_respeta_los_filtros_de_la_pantalla(
             [
                 datetime.strptime(r[0], "%d/%m/%Y").date().isoformat(),
                 r[2],
-                r[5],
-                r[6].replace(",", "."),
+                r[7],
+                r[9].replace(",", "."),
             ]
             for r in rows
         ]
-        as_xlsx = [[r[0].date().isoformat(), r[2], r[5], f"{r[6]:.2f}"] for r in xlsx]
+        as_xlsx = [[r[0].date().isoformat(), r[2], r[7], f"{r[9]:.2f}"] for r in xlsx]
         assert as_csv == expected, query
         assert as_xlsx == expected, query
 

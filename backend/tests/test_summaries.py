@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
-from app.models import Task
+from app.models import Partida
 from app.services.errors import InvalidEntryError
 from app.services.summaries import parse_month
 from tests.time_fixtures import (
@@ -18,6 +18,7 @@ from tests.time_fixtures import (
     create,
     entry,
     set_active,
+    submit,
 )
 
 # Semana que cruza de mes: lunes 30/11/2026 a domingo 06/12/2026.
@@ -32,13 +33,13 @@ def month(client: TestClient, h: Headers, value: str):
     return client.get(f"/summaries/month/{value}", headers=h)
 
 
-def test_resumen_semanal_por_proyecto_y_tarea(
+def test_resumen_semanal_por_proyecto_capitulo_y_partida(
     client: TestClient, employee_headers: Headers, catalog: Catalog
 ) -> None:
     create(client, employee_headers, entry(catalog, hours="2.5"))
     create(client, employee_headers, entry(catalog, day=TUESDAY, hours="1.25"))
-    create(client, employee_headers, entry(catalog, hours="4", task="desarrollo"))
-    create(client, employee_headers, entry(catalog, hours="0.75", task="reuniones"))
+    create(client, employee_headers, entry(catalog, hours="4", partida="desarrollo"))
+    create(client, employee_headers, entry(catalog, hours="0.75", partida="reuniones"))
     create(client, employee_headers, entry(catalog, day=LAST_WEEK, hours="8"))
 
     response = week(client, employee_headers)
@@ -50,28 +51,51 @@ def test_resumen_semanal_por_proyecto_y_tarea(
     assert body["estado"] == "draft"
     assert (body["total"], body["objetivo"]) == ("8.50", "40.00")
     resumen = [
-        (p["project_nombre"], p["hours"], [(t["task_nombre"], t["hours"]) for t in ts])
+        (
+            p["project_nombre"],
+            p["hours"],
+            c["chapter_codigo"],
+            c["hours"],
+            [(t["partida_codigo"], t["partida_descripcion"], t["hours"])],
+        )
         for p in body["projects"]
-        for ts in [p["tasks"]]
+        for c in p["chapters"]
+        for t in c["partidas"]
     ]
     assert resumen == [
-        ("Interno", "0.75", [("Reuniones", "0.75")]),
-        ("Web cliente A", "7.75", [("Desarrollo", "4.00"), ("Diseño", "3.75")]),
+        ("Interno", "0.75", "1", "0.75", [("101", "Reuniones", "0.75")]),
+        ("Web cliente A", "7.75", "1", "3.75", [("101", "Diseño", "3.75")]),
+        ("Web cliente A", "7.75", "2", "4.00", [("201", "Desarrollo", "4.00")]),
     ]
 
 
-def test_resumen_semanal_indica_el_envio_y_las_tareas_inactivas(
+def test_resumen_semanal_separa_lo_enviado_y_marca_lo_inactivo(
     client: TestClient, engine: Engine, employee_headers: Headers, catalog: Catalog
 ) -> None:
-    create(client, employee_headers, entry(catalog))
-    set_active(engine, Task, catalog.diseno, False)
-    client.post(f"/weeks/{MONDAY}/submit", headers=employee_headers)
+    uno = create(client, employee_headers, entry(catalog, hours="2"))
+    dos = create(client, employee_headers, entry(catalog, hours="1.5"))
+    set_active(engine, Partida, catalog.diseno, False)
+    submit(client, employee_headers, uno["id"])
 
     body = week(client, employee_headers).json()
 
-    assert body["estado"] == "submitted"
-    assert body["submitted_at"] is not None
-    assert body["projects"][0]["tasks"][0]["task_activo"] is False
+    assert body["estado"] == "partial"
+    assert (body["total"], body["total_enviado"], body["total_borrador"]) == (
+        "3.50",
+        "2.00",
+        "1.50",
+    )
+    capitulo = body["projects"][0]["chapters"][0]
+    for nivel in (body["projects"][0], capitulo, capitulo["partidas"][0]):
+        assert (nivel["hours"], nivel["enviadas"], nivel["borrador"]) == (
+            "3.50",
+            "2.00",
+            "1.50",
+        )
+    assert capitulo["partidas"][0]["partida_activo"] is False
+
+    submit(client, employee_headers, dos["id"])
+    assert week(client, employee_headers).json()["estado"] == "submitted"
 
 
 def test_resumen_semanal_vacio_y_errores(
@@ -103,15 +127,15 @@ def test_mes_con_semana_que_cruza_de_mes(
     """La semana del 30/11 al 06/12 reparte sus horas entre noviembre y diciembre
     según la fecha de cada imputación; enviada o no, todo suma en el mes."""
     create(client, employee_headers, entry(catalog, day=date(2026, 11, 2), hours="1"))
-    create(client, employee_headers, entry(catalog, day=CROSS, hours="3"))
+    cross = create(client, employee_headers, entry(catalog, day=CROSS, hours="3"))
     create(client, employee_headers, entry(catalog, day=date(2026, 12, 1), hours="2"))
-    create(
+    domingo = create(
         client,
         employee_headers,
-        entry(catalog, day=date(2026, 12, 6), hours="1.5", task="reuniones"),
+        entry(catalog, day=date(2026, 12, 6), hours="1.5", partida="reuniones"),
     )
     create(client, employee_headers, entry(catalog, hours="6.25"))
-    client.post(f"/weeks/{CROSS}/submit", headers=employee_headers)
+    submit(client, employee_headers, cross["id"], domingo["id"])
 
     nov = month(client, employee_headers, "2026-11").json()
     dic = month(client, employee_headers, "2026-12").json()
@@ -133,9 +157,11 @@ def test_mes_con_semana_que_cruza_de_mes(
     assert (dic["start"], dic["end"]) == ("2026-12-01", "2026-12-31")
     assert (dic["total"], dic["total_enviado"], dic["total_borrador"]) == (
         "9.75",
-        "3.50",
-        "6.25",
+        "1.50",
+        "8.25",
     )
+    # En diciembre, esa semana tiene lo del 1 en borrador y lo del 6 enviado.
+    assert dic["weeks"][0]["estado"] == "partial"
     assert [w["week_start"] for w in dic["weeks"]] == [
         "2026-11-30",
         "2026-12-07",

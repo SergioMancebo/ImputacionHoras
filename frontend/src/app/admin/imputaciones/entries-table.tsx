@@ -1,26 +1,15 @@
-import Link from "next/link";
-
-import { PAGE_SIZE, exportHref, pageCount, pageHref, type EntryFilters } from "@/lib/entry-filters";
+import { exportHref, type EntryFilters } from "@/lib/entry-filters";
 import { hours2, ESTADO_TEXT } from "@/lib/summary";
 import type { AdminEntries } from "@/lib/types";
-
-const DATE = new Intl.DateTimeFormat("es-ES", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  timeZone: "UTC",
-});
+import { dateText } from "@/lib/week";
 
 export function EntriesTable({
   data,
   filters,
-  page,
 }: {
   data: AdminEntries;
   filters: EntryFilters;
-  page: number;
 }) {
-  const pages = pageCount(data.count);
   return (
     <section aria-label="Imputaciones filtradas">
       <div className="totals-bar">
@@ -40,49 +29,46 @@ export function EntriesTable({
       {data.entries.length === 0 ? (
         <p className="muted">No hay imputaciones con estos filtros.</p>
       ) : (
-        <div className="table-scroll">
+        <div className="table-scroll card">
           <table className="table" aria-label="Listado de imputaciones">
             <thead>
               <tr>
                 <th>Fecha</th>
                 <th>Usuario</th>
                 <th>Proyecto</th>
-                <th>Tarea</th>
+                <th>Capítulo</th>
+                <th>Partida</th>
                 <th className="num">Horas</th>
-                <th>Descripción</th>
-                <th>Semana</th>
+                <th>Nota</th>
+                <th>Estado</th>
               </tr>
             </thead>
             <tbody>
               {data.entries.map((e) => (
                 <tr key={e.id}>
-                  <td>{DATE.format(new Date(`${e.date}T00:00:00Z`))}</td>
+                  <td>{dateText(e.date)}</td>
                   <td>{e.user_nombre}</td>
                   <td>
                     {e.project_nombre}
                     <br />
                     <span className="muted">{e.cliente_departamento}</span>
                   </td>
-                  <td>{e.task_nombre}</td>
+                  <td>
+                    {e.chapter_codigo} · {e.chapter_descripcion}
+                  </td>
+                  <td>
+                    {e.partida_codigo} · {e.partida_descripcion}
+                  </td>
                   <td className="num">{hours2(e.hours)}</td>
                   <td>{e.description}</td>
                   <td>
-                    <span className={`badge ${e.estado}`}>{ESTADO_TEXT[e.estado]}</span>
+                    <span className={`badge ${e.status}`}>{ESTADO_TEXT[e.status]}</span>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      )}
-      {pages > 1 && (
-        <nav aria-label="Páginas" className="week-links">
-          {page > 1 && <Link href={pageHref(filters, page - 1)}>← Anterior</Link>}
-          <span>
-            Página {page} de {pages} ({PAGE_SIZE} por página)
-          </span>
-          {page < pages && <Link href={pageHref(filters, page + 1)}>Siguiente →</Link>}
-        </nav>
       )}
     </section>
   );

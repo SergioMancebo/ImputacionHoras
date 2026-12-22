@@ -56,20 +56,41 @@ export function dayLabel(iso: string): string {
   return `${WEEKDAY.format(toDate(iso))} ${SHORT.format(toDate(iso))}`;
 }
 
+const FULL = new Intl.DateTimeFormat("es-ES", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** "14/12/2026" */
+export function dateText(iso: string): string {
+  return FULL.format(toDate(iso));
+}
+
+/** { name: "lunes", short: "14/12" } */
+export function dayParts(iso: string): { name: string; short: string } {
+  return { name: WEEKDAY.format(toDate(iso)), short: SHORT.format(toDate(iso)) };
+}
+
 /** "Semana del 14 de diciembre de 2026" */
 export function weekTitle(monday: string): string {
   return `Semana del ${LONG.format(toDate(monday))}`;
 }
 
-/** Día que se propone al imputar: hoy si cae en la semana; si la semana ya
- * pasó, el lunes; si es futura, ninguno. */
-export function defaultDay(monday: string, today: string): string | null {
-  const days = weekDays(monday);
-  if (days.includes(today)) return today;
-  return days[0] <= today ? days[0] : null;
-}
-
 /** Hoy (AAAA-MM-DD) en una zona horaria IANA, p. ej. "Europe/Madrid". */
 export function todayIn(timeZone: string, now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone }).format(now);
+}
+
+/** "14/12/2026, 17:05" en la zona horaria de la empresa. */
+export function formatDateTime(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("es-ES", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone,
+  }).format(new Date(iso));
 }
