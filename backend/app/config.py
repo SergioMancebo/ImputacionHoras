@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     admin_password: str = ""
     admin_name: str = "Administrador"
 
-    # Zona horaria para saber qué día es "hoy" (no se imputan fechas futuras).
+    # Zona horaria para saber qué día es "hoy".
     app_timezone: str = "Europe/Madrid"
 
     # Contraseña de los empleados de prueba que crea `python -m app.seed`.

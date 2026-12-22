@@ -1,9 +1,12 @@
+"""Catálogo de tres niveles: Proyecto > Capítulo > Partida."""
+
 from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Numeric,
     String,
@@ -17,7 +20,7 @@ from app.models.base import Base
 
 
 class Project(Base):
-    """Proyecto. Sus horas estimadas son siempre la suma de las de sus tareas."""
+    """Proyecto. Sus horas estimadas son siempre la suma de las de sus partidas."""
 
     __tablename__ = "projects"
     __table_args__ = (
@@ -30,34 +33,58 @@ class Project(Base):
     cliente_departamento: Mapped[str] = mapped_column(String(120))
     activo: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
 
-    tasks: Mapped[list["Task"]] = relationship(
-        back_populates="project", order_by="Task.id"
+    chapters: Mapped[list["Chapter"]] = relationship(
+        back_populates="project", order_by="Chapter.id"
     )
 
 
-class Task(Base):
-    """Tarea propia de un único proyecto (1 proyecto → N tareas)."""
+class Chapter(Base):
+    """Capítulo de un proyecto. El código no se repite dentro del proyecto."""
 
-    __tablename__ = "tasks"
+    __tablename__ = "chapters"
+    __table_args__ = (
+        UniqueConstraint("project_id", "codigo"),
+        # Permite que partidas exija que el capítulo sea del mismo proyecto.
+        UniqueConstraint("id", "project_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
+    codigo: Mapped[str] = mapped_column(String(20))
+    descripcion: Mapped[str] = mapped_column(String(200))
+    activo: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+
+    project: Mapped[Project] = relationship(back_populates="chapters")
+    partidas: Mapped[list["Partida"]] = relationship(
+        back_populates="chapter", order_by="Partida.id"
+    )
+
+
+class Partida(Base):
+    """Partida de un capítulo: es donde se imputan las horas. El código no se
+    repite en todo el proyecto; la descripción sí puede repetirse."""
+
+    __tablename__ = "partidas"
     __table_args__ = (
         CheckConstraint("horas_estimadas >= 0", name="horas_estimadas_no_negativas"),
-        # Permite que time_entries exija que la tarea sea del proyecto indicado.
+        UniqueConstraint("project_id", "codigo"),
+        # Permite que time_entries exija que la partida sea del proyecto indicado.
         UniqueConstraint("id", "project_id"),
-        # Dentro de un proyecto no se repite el nombre de tarea (sin mayúsculas).
-        Index(
-            "uq_tasks_project_id_nombre_lower",
-            "project_id",
-            text("lower(nombre)"),
-            unique=True,
+        # El capítulo tiene que ser del mismo proyecto que la partida.
+        ForeignKeyConstraint(
+            ["chapter_id", "project_id"],
+            ["chapters.id", "chapters.project_id"],
+            name="fk_partidas_chapter_project",
         ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
-    nombre: Mapped[str] = mapped_column(String(120))
-    horas_estimadas: Mapped[Decimal] = mapped_column(
-        Numeric(6, 2), default=Decimal("0.00"), server_default="0.00"
-    )
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
+    chapter_id: Mapped[int] = mapped_column(index=True)
+    codigo: Mapped[str] = mapped_column(String(20))
+    descripcion: Mapped[str] = mapped_column(String(200))
+    # Vacío = sin estimación.
+    horas_estimadas: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
     activo: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
 
-    project: Mapped[Project] = relationship(back_populates="tasks")
+    chapter: Mapped[Chapter] = relationship(back_populates="partidas")

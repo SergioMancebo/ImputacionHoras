@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from pydantic import BaseModel
@@ -13,12 +13,19 @@ class AdminEntryOut(BaseModel):
     project_id: int
     project_nombre: str
     cliente_departamento: str
-    task_id: int
-    task_nombre: str
+    chapter_id: int
+    chapter_codigo: str
+    chapter_descripcion: str
+    partida_id: int
+    partida_codigo: str
+    partida_descripcion: str
     hours: Decimal
     description: str
-    # Estado de la semana de la imputación (sin fila = borrador).
-    estado: str
+    status: str
+    submitted_at: datetime | None
+    # Quién la envió; distinto del dueño si la envió un admin en su nombre.
+    submitted_by_id: int | None
+    submitted_by_nombre: str | None
 
 
 class AdminEntriesOut(BaseModel):
@@ -30,6 +37,17 @@ class AdminEntriesOut(BaseModel):
     limit: int
     offset: int
     entries: list[AdminEntryOut]
+
+
+class UserHours(BaseModel):
+    """Horas de un usuario dentro del filtro, por estado."""
+
+    user_id: int
+    user_nombre: str
+    user_email: str
+    enviadas: Decimal
+    borrador: Decimal
+    total: Decimal
 
 
 class Consumption(BaseModel):
@@ -44,10 +62,19 @@ class Consumption(BaseModel):
     porcentaje: Decimal | None
 
 
-class TaskConsumption(Consumption):
-    task_id: int
-    task_nombre: str
-    task_activo: bool
+class PartidaConsumption(Consumption):
+    partida_id: int
+    partida_codigo: str
+    partida_descripcion: str
+    partida_activo: bool
+
+
+class ChapterConsumption(Consumption):
+    chapter_id: int
+    chapter_codigo: str
+    chapter_descripcion: str
+    chapter_activo: bool
+    partidas: list[PartidaConsumption]
 
 
 class ProjectConsumption(Consumption):
@@ -55,4 +82,4 @@ class ProjectConsumption(Consumption):
     project_nombre: str
     cliente_departamento: str
     project_activo: bool
-    tasks: list[TaskConsumption]
+    chapters: list[ChapterConsumption]

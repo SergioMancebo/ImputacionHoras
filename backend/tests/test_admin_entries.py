@@ -5,7 +5,7 @@ from decimal import Decimal
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
-from app.models import Task
+from app.models import Partida
 from app.services.consumption import percentage
 from tests.time_fixtures import (
     Catalog,
@@ -20,7 +20,7 @@ def search(client: TestClient, h: Headers, query: str = ""):
 
 def summary(response) -> list[tuple]:
     return [
-        (e["date"], e["user_nombre"], e["task_nombre"], e["hours"], e["estado"])
+        (e["date"], e["user_nombre"], e["partida_descripcion"], e["hours"], e["status"])
         for e in response.json()["entries"]
     ]
 
@@ -44,6 +44,45 @@ def test_por_defecto_el_mes_en_curso_ordenado_por_fecha_y_usuario(
     assert first["user_email"] == "ana@example.com"
     assert first["cliente_departamento"] == "Cliente A"
     assert first["description"] == "=1+1"
+    assert (first["chapter_codigo"], first["chapter_descripcion"]) == ("1", "General")
+    assert first["partida_codigo"] == "101"
+    assert first["submitted_by_nombre"] == "Ana"
+    assert body["entries"][0]["submitted_by_nombre"] is None
+
+
+def test_horas_por_usuario_con_quien_no_ha_imputado(
+    client: TestClient, admin_headers: Headers, team: dict
+) -> None:
+    for activo in (True, False):
+        nombre = "Bea" if activo else "Carlos"
+        user = client.post(
+            "/users",
+            headers=admin_headers,
+            json={
+                "nombre": nombre,
+                "email": f"{nombre}@example.com",
+                "password": "clave-larga-1",
+            },
+        ).json()
+        client.patch(
+            f"/users/{user['id']}", headers=admin_headers, json={"activo": activo}
+        )
+
+    todos = client.get("/admin/hours-by-user", headers=admin_headers).json()
+    de_ana = client.get(
+        f"/admin/hours-by-user?user_id={team['ana']}&estado=draft",
+        headers=admin_headers,
+    ).json()
+
+    # Diciembre. Bea sale a cero; Carlos, desactivado y sin horas, no sale.
+    assert [
+        (u["user_nombre"], u["enviadas"], u["borrador"], u["total"]) for u in todos
+    ] == [
+        ("Administrador", "0", "3.00", "3.00"),
+        ("Ana", "7.25", "2.00", "9.25"),
+        ("Bea", "0", "0", "0"),
+    ]
+    assert [(u["enviadas"], u["borrador"]) for u in de_ana] == [("0", "2.00")]
 
 
 def test_filtros_combinables(
@@ -54,29 +93,33 @@ def test_filtros_combinables(
 
     de_ana = search(client, admin_headers, f"{rango}&user_id={ana}")
     proyecto = search(client, admin_headers, f"{rango}&project_id={catalog.web}")
-    tarea = search(client, admin_headers, f"{rango}&task_id={catalog.desarrollo}")
+    capitulo = search(client, admin_headers, f"{rango}&chapter_id={catalog.web_obra}")
+    partida = search(client, admin_headers, f"{rango}&partida_id={catalog.desarrollo}")
     enviadas = search(client, admin_headers, f"{rango}&estado=submitted")
     borrador_ana = search(client, admin_headers, f"{rango}&estado=draft&user_id={ana}")
     combinado = search(
         client,
         admin_headers,
         f"desde=2026-12-01&hasta=2026-12-14&user_id={ana}"
-        f"&project_id={catalog.web}&task_id={catalog.diseno}&estado=submitted",
+        f"&project_id={catalog.web}&partida_id={catalog.diseno}&estado=submitted",
     )
-    tarea_de_otro_proyecto = search(
-        client, admin_headers, f"project_id={catalog.interno}&task_id={catalog.diseno}"
+    partida_de_otro_proyecto = search(
+        client,
+        admin_headers,
+        f"project_id={catalog.interno}&partida_id={catalog.diseno}",
     )
 
     assert (de_ana.json()["count"], de_ana.json()["total"]) == (4, "13.25")
     assert proyecto.json()["total"] == "15.50"
-    assert tarea.json()["total"] == "5.00"
+    assert capitulo.json()["total"] == "5.00"
+    assert partida.json()["total"] == "5.00"
     assert enviadas.json()["total"] == "7.25"
     assert [e["date"] for e in borrador_ana.json()["entries"]] == [
         "2026-11-20",
         "2026-12-07",
     ]
     assert summary(combinado) == [("2026-12-14", "Ana", "Diseño", "6.50", "submitted")]
-    assert tarea_de_otro_proyecto.json()["count"] == 0
+    assert partida_de_otro_proyecto.json()["count"] == 0
 
 
 def test_paginacion_con_totales_de_todo_el_filtro(
@@ -102,7 +145,9 @@ def test_errores_y_permisos(
     assert al_reves.json()["detail"] == "La fecha «desde» es posterior a «hasta»"
     assert search(client, admin_headers, "estado=otro").status_code == 422
     assert search(client, employee_headers).status_code == 403
-    assert client.get("/admin/consumption", headers=employee_headers).status_code == 403
+    for path in ("consumption", "hours-by-user"):
+        response = client.get(f"/admin/{path}", headers=employee_headers)
+        assert response.status_code == 403
 
 
 def consumption(client: TestClient, h: Headers, query: str = "") -> list[dict]:
@@ -132,32 +177,44 @@ def test_consumidas_frente_a_estimadas(
     interno, web = projects
     assert figures(interno) == ("0.00", "0.75", "0.75", "-0.75", None)
     assert figures(web) == ("30.00", "15.50", "11.50", "14.50", "51.7")
-    assert [(t["task_nombre"], *figures(t)) for t in web["tasks"]] == [
-        ("Desarrollo", "20.00", "5.00", "5.00", "15.00", "25.0"),
-        ("Diseño", "10.00", "10.50", "6.50", "-0.50", "105.0"),
+    assert [(c["chapter_codigo"], *figures(c)) for c in web["chapters"]] == [
+        ("1", "10.00", "10.50", "6.50", "-0.50", "105.0"),
+        ("2", "20.00", "5.00", "5.00", "15.00", "25.0"),
     ]
+    diseno = web["chapters"][0]["partidas"][0]
+    assert (diseno["partida_codigo"], diseno["partida_descripcion"]) == (
+        "101",
+        "Diseño",
+    )
+    assert figures(diseno) == ("10.00", "10.50", "6.50", "-0.50", "105.0")
 
 
-def test_consumidas_con_filtros_y_tareas_inactivas(
+def test_consumidas_con_filtros_y_partidas_inactivas(
     client: TestClient,
     engine: Engine,
     admin_headers: Headers,
     catalog: Catalog,
     team: dict,
 ) -> None:
-    set_active(engine, Task, catalog.diseno, False)
+    set_active(engine, Partida, catalog.diseno, False)
 
     de_ana = consumption(client, admin_headers, f"user_id={team['ana']}")
-    una_tarea = consumption(client, admin_headers, f"task_id={catalog.diseno}")
+    una_partida = consumption(client, admin_headers, f"partida_id={catalog.diseno}")
 
     web = next(p for p in de_ana if p["project_nombre"] == "Web cliente A")
     assert web["consumidas"] == "15.50"  # el histórico no depende del filtro
     assert web["consumidas_filtro"] == "8.50"
-    assert [p["project_nombre"] for p in una_tarea] == ["Web cliente A"]
-    assert [(t["task_nombre"], t["task_activo"]) for t in una_tarea[0]["tasks"]] == [
-        ("Diseño", False)
-    ]
-    assert una_tarea[0]["estimadas"] == "10.00"
+    assert [p["project_nombre"] for p in una_partida] == ["Web cliente A"]
+    [capitulo] = una_partida[0]["chapters"]
+    assert [
+        (p["partida_descripcion"], p["partida_activo"]) for p in capitulo["partidas"]
+    ] == [("Diseño", False)]
+    assert una_partida[0]["estimadas"] == "10.00"
+
+    un_capitulo = consumption(client, admin_headers, f"chapter_id={catalog.web_obra}")
+    assert [p["project_nombre"] for p in un_capitulo] == ["Web cliente A"]
+    assert [c["chapter_codigo"] for c in un_capitulo[0]["chapters"]] == ["2"]
+    assert un_capitulo[0]["consumidas"] == "5.00"
 
 
 def test_porcentaje() -> None:

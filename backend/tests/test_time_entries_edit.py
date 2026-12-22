@@ -1,24 +1,20 @@
 """PUT y DELETE /time-entries/{id}."""
 
-from datetime import timedelta
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
-from app.models import Project, Task
+from app.models import Chapter, Partida, Project
 from tests.time_fixtures import (
     LAST_WEEK,
     SUNDAY,
-    TODAY,
     TUESDAY,
     Catalog,
     Headers,
     create,
     entry,
     set_active,
-    submit_week,
-    user_id,
+    submit,
 )
 
 
@@ -52,29 +48,16 @@ def test_mover_de_dia_dentro_de_la_semana(
     assert response.json()["entry"]["date"] == TUESDAY.isoformat()
 
 
-def test_no_se_mueve_a_otra_semana(
-    client: TestClient, employee_headers: Headers, catalog
+@pytest.mark.parametrize("day", [LAST_WEEK, SUNDAY])
+def test_mover_a_otra_semana_o_al_futuro(
+    client: TestClient, employee_headers: Headers, catalog, day
 ) -> None:
     e = create(client, employee_headers, entry(catalog))
 
-    response = put(client, employee_headers, e["id"], entry(catalog, day=LAST_WEEK))
+    response = put(client, employee_headers, e["id"], entry(catalog, day=day))
 
-    assert response.status_code == 422
-    assert response.json()["detail"] == (
-        "Solo se puede cambiar el día dentro de la misma semana"
-    )
-
-
-def test_no_se_mueve_al_futuro(
-    client: TestClient, employee_headers: Headers, catalog
-) -> None:
-    e = create(client, employee_headers, entry(catalog))
-
-    # El domingo es de la misma semana, pero aún no ha llegado.
-    response = put(client, employee_headers, e["id"], entry(catalog, day=SUNDAY))
-
-    assert response.status_code == 422
-    assert response.json()["detail"] == "No se pueden imputar horas en fechas futuras"
+    assert response.status_code == 200
+    assert response.json()["entry"]["date"] == day.isoformat()
 
 
 def test_el_tope_diario_no_cuenta_el_propio_registro(
@@ -109,7 +92,7 @@ def test_mover_a_un_dia_lleno_supera_el_tope(
     assert ok.status_code == 200
 
 
-@pytest.mark.parametrize("desactivar", ["tarea", "proyecto"])
+@pytest.mark.parametrize("desactivar", ["partida", "capitulo", "proyecto"])
 def test_registro_previo_en_catalogo_desactivado_se_edita_y_se_borra(
     client: TestClient,
     employee_headers: Headers,
@@ -119,10 +102,12 @@ def test_registro_previo_en_catalogo_desactivado_se_edita_y_se_borra(
 ) -> None:
     e1 = create(client, employee_headers, entry(catalog, hours="2"))
     e2 = create(client, employee_headers, entry(catalog, hours="1"))
-    if desactivar == "tarea":
-        set_active(engine, Task, catalog.diseno, False)
-    else:
-        set_active(engine, Project, catalog.web, False)
+    model, item = {
+        "partida": (Partida, catalog.diseno),
+        "capitulo": (Chapter, catalog.web_general),
+        "proyecto": (Project, catalog.web),
+    }[desactivar]
+    set_active(engine, model, item, False)
 
     edited = put(
         client,
@@ -135,56 +120,57 @@ def test_registro_previo_en_catalogo_desactivado_se_edita_y_se_borra(
     assert edited.status_code == 200
     body = edited.json()["entry"]
     assert (body["hours"], body["date"]) == ("3.00", TUESDAY.isoformat())
-    assert body["task_activo"] is (desactivar != "tarea")
+    assert body["partida_activo"] is (desactivar != "partida")
+    assert body["chapter_activo"] is (desactivar != "capitulo")
     assert body["project_activo"] is (desactivar != "proyecto")
     assert deleted.status_code == 204
 
 
-def test_no_se_cambia_a_otra_tarea_inactiva(
+def test_no_se_cambia_a_otra_partida_inactiva(
     client: TestClient, employee_headers: Headers, catalog: Catalog, engine: Engine
 ) -> None:
     e = create(client, employee_headers, entry(catalog))
-    set_active(engine, Task, catalog.desarrollo, False)
+    set_active(engine, Partida, catalog.desarrollo, False)
 
-    response = put(client, employee_headers, e["id"], entry(catalog, task="desarrollo"))
+    response = put(
+        client, employee_headers, e["id"], entry(catalog, partida="desarrollo")
+    )
 
     assert response.status_code == 409
-    assert response.json()["detail"] == "La tarea está desactivada"
+    assert response.json()["detail"] == "La partida está desactivada"
 
 
-def test_desde_una_tarea_inactiva_se_puede_pasar_a_una_activa(
+def test_desde_una_partida_inactiva_se_puede_pasar_a_una_activa(
     client: TestClient, employee_headers: Headers, catalog: Catalog, engine: Engine
 ) -> None:
     e = create(client, employee_headers, entry(catalog))
-    set_active(engine, Task, catalog.diseno, False)
+    set_active(engine, Partida, catalog.diseno, False)
 
-    response = put(client, employee_headers, e["id"], entry(catalog, task="reuniones"))
+    response = put(
+        client, employee_headers, e["id"], entry(catalog, partida="reuniones")
+    )
 
     assert response.status_code == 200
+    # El proyecto sigue al de la partida nueva.
     assert response.json()["entry"]["project_nombre"] == "Interno"
 
 
-def test_cambiar_a_un_par_no_vinculado_da_422(
-    client: TestClient, employee_headers: Headers, catalog: Catalog
+def test_enviada_no_se_edita_ni_se_borra_pero_las_demas_si(
+    client: TestClient, employee_headers: Headers, catalog
 ) -> None:
-    e = create(client, employee_headers, entry(catalog))
-    data = {**entry(catalog), "task_id": catalog.reuniones}
+    enviada = create(client, employee_headers, entry(catalog))
+    borrador = create(client, employee_headers, entry(catalog))
+    submit(client, employee_headers, enviada["id"])
 
-    assert put(client, employee_headers, e["id"], data).status_code == 422
+    edited = put(client, employee_headers, enviada["id"], entry(catalog, hours="1"))
+    deleted = client.delete(f"/time-entries/{enviada['id']}", headers=employee_headers)
+    otra = put(client, employee_headers, borrador["id"], entry(catalog, hours="1"))
 
-
-def test_semana_enviada_bloquea_editar_y_borrar(
-    client: TestClient, employee_headers: Headers, catalog, engine: Engine
-) -> None:
-    e = create(client, employee_headers, entry(catalog))
-    submit_week(engine, user_id(client, employee_headers))
-
-    edited = put(client, employee_headers, e["id"], entry(catalog, hours="1"))
-    deleted = client.delete(f"/time-entries/{e['id']}", headers=employee_headers)
-
-    assert edited.status_code == 409
-    assert deleted.status_code == 409
-    assert deleted.json()["detail"] == "La semana está enviada: no se puede modificar"
+    assert [edited.status_code, deleted.status_code] == [409, 409]
+    assert deleted.json()["detail"] == (
+        "La imputación está enviada: no se puede modificar"
+    )
+    assert otra.status_code == 200
 
 
 def test_imputaciones_de_otro_usuario_dan_404(
@@ -210,19 +196,3 @@ def test_borrar_libera_horas_del_dia(
         == 204
     )
     assert create(client, employee_headers, entry(catalog, hours="24"))
-
-
-def test_editar_hoy_si_y_manana_no(
-    client: TestClient, employee_headers: Headers, catalog
-) -> None:
-    e = create(client, employee_headers, entry(catalog))
-
-    assert (
-        put(client, employee_headers, e["id"], entry(catalog, day=TODAY)).status_code
-        == 200
-    )
-    tomorrow = TODAY + timedelta(days=1)
-    assert (
-        put(client, employee_headers, e["id"], entry(catalog, day=tomorrow)).status_code
-        == 422
-    )
