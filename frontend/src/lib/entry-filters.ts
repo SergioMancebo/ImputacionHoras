@@ -1,7 +1,7 @@
-/** Filtros de la pantalla de imputaciones del admin. Los mismos sirven para la
- * lista, la tabla de consumidas y las descargas, así siempre coinciden. */
+/** Filtros de las pantallas de imputaciones y de envíos del admin. Los mismos
+ * sirven para las listas, las consumidas y las descargas, así siempre coinciden. */
 
-import { readDate, readEstado, readId, first, type WeekEstado } from "./week-filters.ts";
+import { isIsoDate } from "./week.ts";
 
 export const PAGE_SIZE = 50;
 
@@ -10,9 +10,44 @@ export type EntryFilters = {
   hasta: string;
   usuario: string | null;
   proyecto: string | null;
-  tarea: string | null;
-  estado: WeekEstado;
+  capitulo: string | null;
+  partida: string | null;
+  estado: EstadoFiltro;
 };
+
+export type EstadoFiltro = "all" | "draft" | "submitted";
+
+export const ESTADO_OPTIONS: { value: EstadoFiltro; label: string }[] = [
+  { value: "all", label: "Todas" },
+  { value: "draft", label: "Borrador" },
+  { value: "submitted", label: "Enviadas" },
+];
+
+/** Pantallas que usan estos filtros y su estado por defecto. */
+export const SCREENS = {
+  "/admin/imputaciones": "all",
+  "/admin/envios": "draft",
+} as const satisfies Record<string, EstadoFiltro>;
+export type Screen = keyof typeof SCREENS;
+
+function first(value: unknown): unknown {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function readId(value: unknown): string | null {
+  const id = first(value);
+  return typeof id === "string" && /^\d+$/.test(id) ? id : null;
+}
+
+function readDate(value: unknown): string | null {
+  const date = first(value);
+  return isIsoDate(date) ? date : null;
+}
+
+function readEstado(value: unknown, fallback: EstadoFiltro): EstadoFiltro {
+  const estado = first(value);
+  return ESTADO_OPTIONS.find((o) => o.value === estado)?.value ?? fallback;
+}
 
 /** Primer y último día del mes de `today` ("AAAA-MM-DD"). */
 export function monthBounds(today: string): { desde: string; hasta: string } {
@@ -22,16 +57,22 @@ export function monthBounds(today: string): { desde: string; hasta: string } {
   return { desde: `${prefix}-01`, hasta: `${prefix}-${String(last).padStart(2, "0")}` };
 }
 
-/** Lee la URL. Sin fechas, el mes en curso. */
-export function readEntryFilters(params: Record<string, unknown>, today: string): EntryFilters {
+/** Lee la URL; lo que no vale se ignora. Sin fechas, el mes en curso; sin estado,
+ * el que tenga la pantalla por defecto. */
+export function readEntryFilters(
+  params: Record<string, unknown>,
+  today: string,
+  screen: Screen = "/admin/imputaciones",
+): EntryFilters {
   const month = monthBounds(today);
   return {
     desde: readDate(params.desde) ?? month.desde,
     hasta: readDate(params.hasta) ?? month.hasta,
     usuario: readId(params.usuario),
     proyecto: readId(params.proyecto),
-    tarea: readId(params.tarea),
-    estado: readEstado(params.estado),
+    capitulo: readId(params.capitulo),
+    partida: readId(params.partida),
+    estado: readEstado(params.estado, SCREENS[screen]),
   };
 }
 
@@ -50,7 +91,8 @@ export function apiQuery(filters: EntryFilters): URLSearchParams {
   });
   if (filters.usuario) query.set("user_id", filters.usuario);
   if (filters.proyecto) query.set("project_id", filters.proyecto);
-  if (filters.tarea) query.set("task_id", filters.tarea);
+  if (filters.capitulo) query.set("chapter_id", filters.capitulo);
+  if (filters.partida) query.set("partida_id", filters.partida);
   return query;
 }
 
@@ -59,15 +101,16 @@ export function screenQuery(filters: EntryFilters): URLSearchParams {
   const query = new URLSearchParams({ desde: filters.desde, hasta: filters.hasta });
   if (filters.usuario) query.set("usuario", filters.usuario);
   if (filters.proyecto) query.set("proyecto", filters.proyecto);
-  if (filters.tarea) query.set("tarea", filters.tarea);
-  if (filters.estado !== "all") query.set("estado", filters.estado);
+  if (filters.capitulo) query.set("capitulo", filters.capitulo);
+  if (filters.partida) query.set("partida", filters.partida);
+  query.set("estado", filters.estado);
   return query;
 }
 
-export function pageHref(filters: EntryFilters, page: number): string {
+export function pageHref(screen: Screen, filters: EntryFilters, page: number): string {
   const query = screenQuery(filters);
   if (page > 1) query.set("pagina", String(page));
-  return `/admin/imputaciones?${query}`;
+  return `${screen}?${query}`;
 }
 
 /** Descarga con los filtros de la pantalla. */

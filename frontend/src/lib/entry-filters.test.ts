@@ -19,19 +19,20 @@ test("el rango por defecto es el mes en curso", () => {
     hasta: "2026-11-30",
     usuario: null,
     proyecto: null,
-    tarea: null,
+    capitulo: null,
+    partida: null,
     estado: "all",
   });
 });
 
 test("los filtros de la URL pasan a la API con los nombres del backend", () => {
   const filters = readEntryFilters(
-    { desde: "2026-12-01", hasta: "2026-12-14", usuario: "2", proyecto: "3", tarea: "9", estado: "submitted" },
+    { desde: "2026-12-01", hasta: "2026-12-14", usuario: "2", proyecto: "3", capitulo: "5", partida: "9", estado: "submitted" },
     "2026-12-16",
   );
   assert.equal(
     apiQuery(filters).toString(),
-    "desde=2026-12-01&hasta=2026-12-14&estado=submitted&user_id=2&project_id=3&task_id=9",
+    "desde=2026-12-01&hasta=2026-12-14&estado=submitted&user_id=2&project_id=3&chapter_id=5&partida_id=9",
   );
   assert.equal(
     apiQuery(readEntryFilters({ usuario: "x", estado: "raro" }, "2026-12-16")).toString(),
@@ -41,14 +42,17 @@ test("los filtros de la URL pasan a la API con los nombres del backend", () => {
 
 test("páginas y descargas conservan los filtros de la pantalla", () => {
   const filters = readEntryFilters({ desde: "2026-12-01", hasta: "2026-12-14", usuario: "2" }, "2026-12-16");
-  assert.equal(pageHref(filters, 1), "/admin/imputaciones?desde=2026-12-01&hasta=2026-12-14&usuario=2");
   assert.equal(
-    pageHref(filters, 3),
-    "/admin/imputaciones?desde=2026-12-01&hasta=2026-12-14&usuario=2&pagina=3",
+    pageHref("/admin/envios", filters, 1),
+    "/admin/envios?desde=2026-12-01&hasta=2026-12-14&usuario=2&estado=all",
+  );
+  assert.equal(
+    pageHref("/admin/imputaciones", filters, 3),
+    "/admin/imputaciones?desde=2026-12-01&hasta=2026-12-14&usuario=2&estado=all&pagina=3",
   );
   assert.equal(
     exportHref(filters, "xlsx"),
-    "/admin/imputaciones/exportar?desde=2026-12-01&hasta=2026-12-14&usuario=2&formato=xlsx",
+    "/admin/imputaciones/exportar?desde=2026-12-01&hasta=2026-12-14&usuario=2&estado=all&formato=xlsx",
   );
 });
 
@@ -59,4 +63,11 @@ test("número de página", () => {
   assert.equal(pageCount(0), 1);
   assert.equal(pageCount(50), 1);
   assert.equal(pageCount(51), 2);
+});
+
+test("cada pantalla tiene su estado por defecto", () => {
+  assert.equal(readEntryFilters({}, "2026-12-16").estado, "all");
+  assert.equal(readEntryFilters({}, "2026-12-16", "/admin/envios").estado, "draft");
+  assert.equal(readEntryFilters({ estado: "all" }, "2026-12-16", "/admin/envios").estado, "all");
+  assert.equal(readEntryFilters({ estado: "x" }, "2026-12-16", "/admin/envios").estado, "draft");
 });

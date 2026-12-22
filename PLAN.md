@@ -6,6 +6,8 @@ Cada fase termina con sus pruebas automáticas pasando (`pytest`, `ruff`, `eslin
 
 ## Decisiones de arquitectura y negocio cerradas
 
+> La **Fase 6** cambia varias de estas decisiones y de las fases 2 a 5: las tareas pasan a ser partidas dentro de capítulos, el envío es por imputación y no por semana, y se admiten fechas futuras. Donde se contradigan, vale la Fase 6.
+
 1. **Entorno:** `docker-compose.yml` levanta solo **PostgreSQL** (volumen persistente y `healthcheck`). El backend (`backend/`, FastAPI) y el frontend (`frontend/`, Next.js + TypeScript) se ejecutan en local, conectados al Postgres de Docker mediante `.env` (`.env.example` en el repo). Playwright corre en `e2e/` contra los servidores locales.
 2. **Modelo de datos:** las horas son `NUMERIC`, nunca `FLOAT`.
    - `users`: id, nombre, email único, password_hash, rol (`admin` | `employee`), jornada_diaria (`NUMERIC(4,2)`, por defecto `8.00`), activo (`bool`).
@@ -205,3 +207,46 @@ Cada fase termina con sus pruebas automáticas pasando (`pytest`, `ruff`, `eslin
 - Las descargas pasan por Next (`/admin/imputaciones/exportar`), que reenvía la petición al backend con el token de la cookie `HttpOnly`.
 
 **Estado:** ✅ cerrada el 2026-12-14. `ruff` y `eslint` sin errores ni avisos, 190 pruebas de `pytest` (20 nuevas), 39 unitarias del frontend, `npm run build` correcto y 22 de `playwright` en verde (3 nuevas: el admin ve las horas por enviar de un empleado y le envía la semana; filtra imputaciones, compara con lo estimado y descarga CSV y XLSX comprobando su contenido; un empleado no abre el panel ni descarga). README con el arranque desde cero.
+
+## Fase 6 · Matriz semanal, Proyecto > Capítulo > Partida y envío por imputación
+
+**Objetivo:** imputar la semana en una matriz (variante A2) sobre la estructura de cada obra, y enviar solo lo que se seleccione.
+
+**Tareas:**
+- [x] Modelo Proyecto > Capítulo > Partida, con migración de los datos existentes.
+- [x] Importación de la estructura desde Excel e una obra de ejemplo en el seed.
+- [x] Fechas futuras permitidas; horas en cuartos, con coma o con punto.
+- [x] Estado y envío por imputación; devolución a borrador por imputación.
+- [x] Matriz semanal A2 con autoguardado, subtotales, notas y casillas de selección. Vista por día en móvil.
+- [x] Admin: catálogo de tres niveles, pantalla de Envíos, y filtros, consumidas y exportación con capítulo y partida.
+- [x] Resúmenes por capítulo y partida, con enviadas y borrador.
+
+**Pruebas:**
+- `pytest`: migración con datos, importación, reglas de imputación, envío y devolución parciales, resúmenes, consumidas y exportación.
+- Unitarias: lectura de horas, agrupación y orden de la matriz, estados y búsqueda de partidas.
+- `playwright`: autoguardado, valores no válidos, varias imputaciones en una celda, notas, teclado, fechas futuras, envío y devolución selectivos, catálogo, exportación y 390 px de ancho.
+
+**Hecho cuando:** un empleado rellena su semana sin pulsar «Guardar», envía solo parte y el admin devuelve solo una.
+
+**Endpoints que cambian:**
+- `POST /time-entries` y `PUT /time-entries/{id}` reciben `partida_id` (el proyecto y el capítulo se deducen).
+- `POST /time-entries/submit {ids}` envía las propias. Solo admin: `POST /admin/entries/submit {ids}` y `POST /admin/entries/reopen {ids}`.
+- `POST /projects/{id}/chapters`, `PATCH /chapters/{id}`, `POST /chapters/{id}/partidas`, `PATCH /partidas/{id}`.
+- Solo admin: `GET /admin/hours-by-user`. Los filtros de `/admin/*` añaden `chapter_id`, `partida_id` y `estado`.
+- Desaparecen `/weeks/{lunes}/submit`, `/admin/weeks…` y `/projects/{id}/tasks`.
+
+**Decisiones:**
+- Migración `c41d7be0a2f6`: cada tarea pasa a ser una partida, con el mismo id, en el capítulo «00 · General» de su proyecto y con códigos 01, 02… Cada imputación hereda el estado, la fecha y el autor del envío de su semana. Tiene vuelta atrás.
+- `weekly_submissions` se elimina: con el estado en cada imputación, el de la semana se calcula («Borrador», «Enviada en parte» o «Enviada») y no puede contradecirlo.
+- Enviar y devolver es todo o nada: si una de las seleccionadas no se puede cambiar, no cambia ninguna. Las de fechas futuras también se pueden enviar.
+- Excel: en git solo va un ejemplo inventado, porque el repo es público. Los reales están en `Documentacion/` (ignorada) y se cargan con `app.import_estructura`. Reimportar no borra, no duplica y no toca horas estimadas ni estados. Las partidas sin descripción quedan como «(sin descripción)».
+- Horas estimadas opcionales: el Excel no las trae.
+- Celda vacía o con una imputación en borrador: se escribe encima, y vaciarla la borra. Con varias, muestra la suma (×2) y se edita en su detalle (clic o F2), con horas y nota de cada una. Con todo enviado, candado; en su detalle se puede añadir otra en borrador.
+- El autoguardado va en cola, de uno en uno. Lo que no se puede guardar se queda escrito en rojo con su motivo, y se reintenta al volver a salir de la celda.
+- Nada viene seleccionado. Una celda seleccionada con un error impide el envío.
+- Cambiar el código de una fila pasa todas sus imputaciones a la partida nueva. Si la fila tiene alguna enviada, el código no se puede cambiar.
+- La matriz tiene siempre una fila vacía por proyecto y tres para otros proyectos. Las horas escritas antes de elegir la partida se guardan al elegirla.
+- «Semanas» pasa a ser «Envíos» (`/admin/envios`), con las horas por usuario debajo.
+- Sin dependencias nuevas.
+
+**Estado:** ✅ cerrada el 2026-12-22. `ruff` y `eslint` sin errores ni avisos, 222 pruebas de `pytest`, 43 unitarias del frontend, `tsc` y `npm run build` correctos y 30 de `playwright` en verde.

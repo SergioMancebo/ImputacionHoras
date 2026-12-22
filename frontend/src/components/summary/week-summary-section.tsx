@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { apiFetch } from "@/lib/api";
 import { hoursVsTarget } from "@/lib/jornada";
-import { ESTADO_TEXT, summaryHref } from "@/lib/summary";
+import { ESTADO_TEXT, hours2, summaryHref } from "@/lib/summary";
 import type { WeekSummary } from "@/lib/types";
 import { addDays, weekTitle } from "@/lib/week";
 
@@ -36,7 +36,10 @@ export async function WeekSummarySection({ monday, mes }: { monday: string; mes:
         Total: <strong>{hoursVsTarget(week.total, week.objetivo)}</strong>
         {over && " ⚠ Supera la jornada semanal"}
       </p>
-      <HoursTable projects={week.projects} label="Horas de la semana por proyecto y tarea" />
+      <p className="muted">
+        Enviadas: {hours2(week.total_enviado)} · En borrador: {hours2(week.total_borrador)}
+      </p>
+      <HoursTable projects={week.projects} label="Horas de la semana por proyecto, capítulo y partida" />
     </section>
   );
 }

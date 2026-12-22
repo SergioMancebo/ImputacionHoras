@@ -1,42 +1,43 @@
 "use server";
 
-import { apiFetch } from "@/lib/api";
-import { entryPayload } from "@/lib/entry-form";
-import { finishMutation } from "@/lib/mutations";
-import type { FormState } from "@/lib/types";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 
-type WriteResult = { supera_jornada: boolean; day_total: string };
+import { apiFetch, type ApiResult } from "@/lib/api";
+import { SESSION_COOKIE } from "@/lib/session";
+import type { ActionResult, EntryInput, StatusChange, TimeEntry } from "@/lib/types";
 
-function savedMessage(result: WriteResult): string {
-  return result.supera_jornada
-    ? "Guardado. ⚠ Ese día supera tu jornada."
-    : "Guardado";
+/**
+ * Acciones de la matriz. No refrescan la página: la matriz se actualiza con lo que
+ * devuelven, para no perder el foco ni lo que se esté escribiendo en otra celda.
+ */
+async function answer<T>(result: ApiResult<T>): Promise<ActionResult<T>> {
+  if (result.status === 401) {
+    (await cookies()).delete(SESSION_COOKIE);
+    redirect("/login");
+  }
+  return result.ok ? { data: result.data } : { error: result.error };
 }
 
-export async function createEntryAction(form: FormData): Promise<FormState> {
-  const result = await apiFetch<WriteResult>("/time-entries", {
-    method: "POST",
-    body: entryPayload(form),
-  });
-  return finishMutation(result, savedMessage);
+export async function saveEntryAction(
+  id: number | null,
+  input: EntryInput,
+): Promise<ActionResult<{ entry: TimeEntry }>> {
+  const path = id === null ? "/time-entries" : `/time-entries/${id}`;
+  return answer(
+    await apiFetch<{ entry: TimeEntry }>(path, {
+      method: id === null ? "POST" : "PUT",
+      body: input,
+    }),
+  );
 }
 
-export async function updateEntryAction(id: number, form: FormData): Promise<FormState> {
-  const result = await apiFetch<WriteResult>(`/time-entries/${id}`, {
-    method: "PUT",
-    body: entryPayload(form),
-  });
-  return finishMutation(result, savedMessage);
+export async function deleteEntryAction(id: number): Promise<ActionResult<null>> {
+  return answer(await apiFetch<null>(`/time-entries/${id}`, { method: "DELETE" }));
 }
 
-export async function deleteEntryAction(id: number): Promise<FormState> {
-  const result = await apiFetch<null>(`/time-entries/${id}`, { method: "DELETE" });
-  return finishMutation(result, () => "Imputación borrada");
-}
-
-export async function submitWeekAction(monday: string): Promise<FormState> {
-  const result = await apiFetch<{ estado: string }>(`/weeks/${monday}/submit`, {
-    method: "POST",
-  });
-  return finishMutation(result, () => "Semana enviada");
+export async function submitEntriesAction(ids: number[]): Promise<ActionResult<StatusChange>> {
+  return answer(
+    await apiFetch<StatusChange>("/time-entries/submit", { method: "POST", body: { ids } }),
+  );
 }

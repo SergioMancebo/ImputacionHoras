@@ -8,8 +8,11 @@ const FIELD_LABELS: Record<string, string> = {
   date: "Día",
   hours: "Horas",
   project_id: "Proyecto",
-  task_id: "Tarea",
-  description: "Descripción",
+  partida_id: "Partida",
+  description: "Nota",
+  codigo: "Código",
+  descripcion: "Descripción",
+  horas_estimadas: "Horas estimadas",
 };
 
 type ValidationItem = { loc?: (string | number)[]; msg?: string };

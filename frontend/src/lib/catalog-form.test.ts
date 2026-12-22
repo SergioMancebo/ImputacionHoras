@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { projectPayload, taskPayload } from "./catalog-form.ts";
+import { chapterPayload, partidaPayload, projectPayload } from "./catalog-form.ts";
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
@@ -16,16 +16,22 @@ test("proyecto: recorta espacios y convierte el estado en booleano", () => {
   );
 });
 
-test("tarea: acepta coma decimal y nunca envía project_id", () => {
+test("capítulo: código y descripción", () => {
+  assert.deepEqual(chapterPayload(form({ codigo: " 28 ", descripcion: "VARIOS" })), {
+    codigo: "28",
+    descripcion: "VARIOS",
+  });
+});
+
+test("partida: acepta coma decimal y nunca envía de qué capítulo es", () => {
   assert.deepEqual(
-    taskPayload(form({ nombre: "Diseño", horas_estimadas: "7,5", project_id: "9" })),
-    { nombre: "Diseño", horas_estimadas: "7.5" },
+    partidaPayload(form({ codigo: "201", descripcion: "Zanjas", horas_estimadas: "7,5", chapter_id: "9" })),
+    { codigo: "201", descripcion: "Zanjas", horas_estimadas: "7.5" },
   );
 });
 
-test("tarea: los campos vacíos no se envían y el 0 sí", () => {
-  assert.deepEqual(taskPayload(form({ nombre: "", horas_estimadas: "0" })), {
-    horas_estimadas: "0",
-  });
-  assert.deepEqual(taskPayload(form({ activo: "true" })), { activo: true });
+test("partida: sin horas quita la estimación, el 0 se envía y lo ausente no", () => {
+  assert.deepEqual(partidaPayload(form({ horas_estimadas: " " })), { horas_estimadas: null });
+  assert.deepEqual(partidaPayload(form({ horas_estimadas: "0" })), { horas_estimadas: "0" });
+  assert.deepEqual(partidaPayload(form({ activo: "true" })), { activo: true });
 });

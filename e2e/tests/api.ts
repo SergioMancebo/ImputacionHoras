@@ -1,19 +1,19 @@
 /**
  * Preparación de datos por API, contra el backend de e2e (:8100), para que cada
- * prueba tenga su propio empleado, proyecto y tareas sin pasar por la interfaz.
+ * prueba tenga su propio empleado, proyecto y partidas sin pasar por la interfaz.
  */
-import { execFileSync } from "node:child_process";
-
 import { expect, type APIRequestContext } from "@playwright/test";
 
 import { ADMIN_EMAIL, ADMIN_PASSWORD } from "./helpers";
 
 export const BACKEND_URL = "http://localhost:8100";
 
+export type Partida = { id: number; codigo: string; descripcion: string };
+
 export type Project = {
   id: number;
   nombre: string;
-  tasks: { id: number; nombre: string }[];
+  chapters: { id: number; codigo: string; partidas: Partida[] }[];
 };
 
 async function call(
@@ -49,60 +49,63 @@ export async function createEmployee(
   return call(request, "post", "/users", admin, { nombre, email, password });
 }
 
+/** Proyecto con el capítulo «1 · TRABAJOS» y sus partidas 101, 102… de 10 h cada una. */
 export async function createProject(
   request: APIRequestContext,
   admin: string,
   nombre: string,
-  tasks: string[],
-): Promise<Project> {
+  partidas: string[],
+): Promise<Project & { partidas: Partida[] }> {
   let project: Project = await call(request, "post", "/projects", admin, {
     nombre,
     cliente_departamento: "Cliente E2E",
   });
-  for (const task of tasks) {
-    project = await call(request, "post", `/projects/${project.id}/tasks`, admin, {
-      nombre: task,
+  project = await call(request, "post", `/projects/${project.id}/chapters`, admin, {
+    codigo: "1",
+    descripcion: "TRABAJOS",
+  });
+  for (const [i, descripcion] of partidas.entries()) {
+    project = await call(request, "post", `/chapters/${project.chapters[0].id}/partidas`, admin, {
+      codigo: String(101 + i),
+      descripcion,
       horas_estimadas: "10",
     });
   }
-  return project;
+  return { ...project, partidas: project.chapters[0].partidas };
 }
 
-export async function setTaskActive(
+export async function setPartidaActive(
   request: APIRequestContext,
   admin: string,
-  taskId: number,
+  partidaId: number,
   activo: boolean,
 ) {
-  await call(request, "patch", `/tasks/${taskId}`, admin, { activo });
+  await call(request, "patch", `/partidas/${partidaId}`, admin, { activo });
 }
 
 export async function createEntry(
   request: APIRequestContext,
   token: string,
-  entry: { date: string; project_id: number; task_id: number; hours: string; description?: string },
-) {
-  return call(request, "post", "/time-entries", token, { description: "", ...entry });
+  entry: { date: string; partida_id: number; hours: string; description?: string },
+): Promise<number> {
+  const body = await call(request, "post", "/time-entries", token, { description: "", ...entry });
+  return body.entry.id;
 }
 
-export async function submitWeek(request: APIRequestContext, token: string, monday: string) {
-  return call(request, "post", `/weeks/${monday}/submit`, token);
+export async function submitEntries(request: APIRequestContext, token: string, ids: number[]) {
+  return call(request, "post", "/time-entries/submit", token, { ids });
 }
 
-/** Marca una semana como enviada directamente en la BD de e2e, sin pasar por la API. */
-export function submitWeekInDb(userId: number, monday: string) {
-  const user = process.env.POSTGRES_USER ?? "";
-  const db = `${process.env.POSTGRES_DB}_e2e`;
-  execFileSync("docker", [
-    "exec",
-    "imputacion-db",
-    "psql",
-    "-U",
-    user,
-    "-d",
-    db,
-    "-c",
-    `INSERT INTO weekly_submissions (user_id, week_start_date, estado, submitted_at) ` +
-      `VALUES (${Number(userId)}, '${monday}', 'submitted', now())`,
-  ]);
+/** Lo que hay guardado de verdad en una semana, sin pasar por la pantalla. */
+export async function savedEntries(request: APIRequestContext, token: string, monday: string) {
+  const week = await call(request, "get", `/weeks/${monday}`, token);
+  return (
+    week.entries as {
+      date: string;
+      partida_codigo: string;
+      hours: string;
+      description: string;
+      status: string;
+    }[]
+  ).map((e) => [e.date, e.partida_codigo, e.hours, e.description, e.status]);
 }

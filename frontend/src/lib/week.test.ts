@@ -3,8 +3,10 @@ import { test } from "node:test";
 
 import {
   addDays,
+  dateText,
   dayLabel,
-  defaultDay,
+  dayParts,
+  formatDateTime,
   isIsoDate,
   todayIn,
   mondayOf,
@@ -44,17 +46,17 @@ test("los 7 días de lunes a domingo", () => {
 test("etiquetas en español", () => {
   assert.equal(dayLabel("2026-12-14"), "lunes 14/12");
   assert.equal(dayLabel("2026-12-20"), "domingo 20/12");
+  assert.equal(dateText("2026-12-04"), "04/12/2026");
+  assert.deepEqual(dayParts("2026-12-16"), { name: "miércoles", short: "16/12" });
   assert.equal(weekTitle("2026-12-14"), "Semana del 14 de diciembre de 2026");
-});
-
-test("día propuesto: hoy, el lunes de una semana pasada o ninguno si es futura", () => {
-  assert.equal(defaultDay("2026-12-14", "2026-12-16"), "2026-12-16");
-  assert.equal(defaultDay("2026-12-07", "2026-12-16"), "2026-12-07");
-  assert.equal(defaultDay("2026-12-21", "2026-12-16"), null);
 });
 
 test("hoy depende de la zona horaria de la empresa", () => {
   const instant = new Date("2026-12-14T23:30:00Z");
   assert.equal(todayIn("Europe/Madrid", instant), "2026-12-15");
   assert.equal(todayIn("UTC", instant), "2026-12-14");
+});
+
+test("fecha y hora de envío en la zona de la empresa", () => {
+  assert.equal(formatDateTime("2026-12-14T16:05:00Z", "Europe/Madrid"), "14/12/2026, 17:05");
 });

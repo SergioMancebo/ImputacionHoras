@@ -16,7 +16,11 @@ export function summaryHref(semana: string, mes: string): string {
   return `/resumen?${new URLSearchParams({ semana, mes })}`;
 }
 
-export const ESTADO_TEXT = { draft: "Borrador", submitted: "Enviada" } as const;
+export const ESTADO_TEXT = {
+  draft: "Borrador",
+  partial: "Enviada en parte",
+  submitted: "Enviada",
+} as const;
 
 /** "51.7" → "51,7 %"; sin estimación, "—" (no se divide por cero). */
 export function percentText(value: string | null): string {

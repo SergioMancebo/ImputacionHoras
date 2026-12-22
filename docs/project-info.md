@@ -1,11 +1,11 @@
 # Información del proyecto
 
 ## Qué es
-Una aplicación web interna para que los empleados de la empresa registren e imputen sus horas de trabajo a proyectos y tareas, y para que los administradores las revisen y exporten. Imputar un día completo debe llevar menos de 30 segundos.
+Una aplicación web interna para que los empleados de la empresa registren e imputen sus horas de trabajo a las partidas de cada proyecto, y para que los administradores las revisen y exporten. Imputar un día completo debe llevar menos de 30 segundos.
 
 ## Para quién
-- **Empleados:** necesitan apuntar rápido qué horas han dedicado a cada proyecto y tarea, y ver si cumplen su jornada.
-- **Administradores:** necesitan mantener el catálogo de proyectos, tareas y usuarios, controlar las horas de todo el equipo y sacar los datos para facturación o control interno.
+- **Empleados:** necesitan apuntar rápido qué horas han dedicado a cada partida, y ver si cumplen su jornada.
+- **Administradores:** necesitan mantener el catálogo de proyectos, capítulos y partidas y los usuarios, controlar las horas de todo el equipo y sacar los datos para facturación o control interno.
 
 Unos 100 usuarios como máximo. La interfaz está solo en español.
 
@@ -13,31 +13,33 @@ Unos 100 usuarios como máximo. La interfaz está solo en español.
 
 **Empleado**
 - Iniciar sesión con email y contraseña.
-- Imputar horas: fecha, proyecto, tarea, horas y una descripción breve.
-- Vista principal semanal (lunes a domingo) con el total de cada día y de la semana frente a su jornada y un indicador visual: por debajo, completa o por encima.
-- Editar y borrar sus registros mientras la semana está en borrador.
-- Enviar la semana. Una vez enviada, sus registros quedan bloqueados.
-- Consultar su resumen semanal y mensual de horas, por proyecto y tarea.
+- Imputar horas en una **matriz semanal**: una fila por partida, agrupadas por proyecto con su subtotal, y una columna por día. Cada celda se guarda sola al salir de ella y puede llevar una nota breve.
+- Puede haber varias imputaciones de la misma partida en el mismo día. La celda muestra la suma y su detalle las enseña una a una, cada una con su nota.
+- Totales de cada día y de la semana frente a su jornada, con un indicador visual: por debajo, completa o por encima.
+- Editar y borrar sus imputaciones mientras están en borrador.
+- Enviar **solo las imputaciones que selecciona** (por celda, fila, proyecto o semana). Las enviadas quedan bloqueadas y el resto sigue en borrador.
+- Consultar su resumen semanal y mensual de horas, por proyecto, capítulo y partida, separando enviadas y borrador.
 
 **Administrador** (también puede imputar sus propias horas, como un empleado)
 - Dar de alta usuarios, editarlos (nombre, email, rol, jornada) y activarlos o desactivarlos. No hay registro público.
-- Crear y editar proyectos y sus tareas (con horas estimadas por tarea), y activarlos o desactivarlos.
-- Ver las horas de todo el equipo, con filtros por fechas, usuario, proyecto y tarea.
-- Ver las semanas pendientes de enviar de todo el equipo (con sus horas frente a la jornada semanal) y enviarlas en nombre de un empleado.
-- Devolver a borrador una semana enviada para que el empleado la corrija.
-- Ver las horas consumidas frente a las estimadas, por proyecto y desglosadas por tarea.
-- Exportar a CSV y XLSX con los mismos filtros (fecha, usuario, email, proyecto, cliente/departamento, tarea, horas, descripción y estado de la semana).
+- Crear y editar proyectos, sus capítulos y sus partidas (con horas estimadas opcionales por partida), y activarlos o desactivarlos.
+- Importar la estructura de una obra (capítulos y partidas) desde un Excel, por línea de comandos.
+- Ver las horas de todo el equipo, con filtros por fechas, usuario, proyecto, capítulo, partida y estado.
+- Ver las imputaciones pendientes de enviar de todo el equipo y enviar las que seleccione en nombre del empleado.
+- Devolver a borrador las imputaciones enviadas que seleccione, para que el empleado las corrija.
+- Ver las horas consumidas frente a las estimadas, por proyecto, capítulo y partida.
+- Exportar a CSV y XLSX con los mismos filtros (fecha, usuario, email, proyecto, cliente/departamento, código y descripción del capítulo, código y descripción de la partida, horas, descripción y estado).
 
 **Reglas de negocio**
-- Cada imputación va obligatoriamente a un **proyecto + tarea**. Cada tarea pertenece a un único proyecto (relación 1 a N; no se comparten).
-- Solo se pueden crear imputaciones en proyectos y tareas **activos**. Si se desactivan después, los registros existentes se pueden seguir editando o borrando mientras la semana esté en borrador.
-- Las horas van en tramos de **0,25 h**, mayores que 0. El total de un día no puede pasar de **24 h**.
+- Cada imputación va obligatoriamente a una **partida**. Jerarquía: **Proyecto > Capítulo > Partida**. Cada capítulo pertenece a un proyecto y cada partida a un capítulo. Los códigos no se repiten dentro del proyecto.
+- Solo se pueden crear imputaciones en partidas **activas** de capítulos y proyectos activos. Si se desactivan después, las imputaciones existentes se pueden seguir editando o borrando mientras estén en borrador.
+- Las horas van en tramos de **0,25 h** (enteros, ,25, ,50 o ,75), mayores que 0, escritas con coma o con punto. El total de un día no puede pasar de **24 h**.
 - Si el total del día supera la jornada del usuario, se avisa, pero se permite guardar.
-- No se pueden imputar fechas futuras.
-- Envío **por semana**: hasta que se envía, los registros son un borrador editable. Al enviarla, el empleado ya no puede editarlos ni borrarlos. La envía el propio usuario o un administrador en su nombre, y solo un administrador puede devolverla a borrador.
+- Se puede imputar en cualquier fecha, también futura.
+- Envío **por imputación**: cada una está en borrador o enviada. Solo se envían las seleccionadas. Una vez enviada, el empleado ya no puede editarla ni borrarla. La envía el propio usuario o un administrador en su nombre, y solo un administrador puede devolverla a borrador. Una semana con unas enviadas y otras no se muestra como «Enviada en parte».
 - Cada usuario tiene su **jornada diaria** (8 h por defecto). No hay calendario de festivos en la primera versión.
 - El resumen semanal va de lunes a domingo. El mensual suma todas las imputaciones del mes, estén en borrador o enviadas.
-- Las horas estimadas de un proyecto son la suma de las de sus tareas.
+- Las horas estimadas de un proyecto son la suma de las de sus partidas. Una partida puede no tener estimación.
 - Un usuario desactivado no puede iniciar sesión, pero sus horas se conservan.
 
 ## Fuera de alcance
@@ -61,17 +63,17 @@ Unos 100 usuarios como máximo. La interfaz está solo en español.
 1. Copiar `.env.example` a `.env` y rellenar los valores.
 2. `docker compose up -d` levanta Postgres.
 3. En `backend/`: aplicar las migraciones (`alembic upgrade head`) y arrancar FastAPI. Si no hay ningún admin, se crea al arrancar con `ADMIN_EMAIL` y `ADMIN_PASSWORD` de `.env`.
-4. Opcional: `python -m app.seed` carga proyectos, tareas y 2 empleados de prueba.
+4. Opcional: `python -m app.seed` carga proyectos (uno de ellos, una obra de ejemplo inventada) y 2 empleados de prueba.
 5. En `frontend/`: arrancar Next.js y abrir `http://localhost:3000`.
 
 ## Datos y claves
 
 **Datos**
 - **Usuarios:** nombre, email (único), contraseña hasheada, rol (Empleado / Admin), estado (activo / inactivo), jornada diaria en horas (8 por defecto).
-- **Proyectos:** nombre, cliente o departamento, estado (activo / inactivo). Sus horas estimadas se calculan sumando las de sus tareas.
-- **Tareas:** proyecto al que pertenecen, nombre, horas estimadas, estado (activa / inactiva).
-- **Imputaciones:** usuario, proyecto, tarea, fecha, horas (por ejemplo 2,5) y descripción.
-- **Semanas enviadas:** usuario, semana, estado (borrador / enviada), fecha de envío y quién la envió (el usuario o un administrador).
+- **Proyectos:** nombre, cliente o departamento, estado (activo / inactivo). Sus horas estimadas se calculan sumando las de sus partidas.
+- **Capítulos:** proyecto, código, descripción, estado (activo / inactivo).
+- **Partidas:** capítulo, código, descripción, horas estimadas (opcionales), estado (activa / inactiva).
+- **Imputaciones:** usuario, partida, fecha, horas (por ejemplo 2,5), descripción (la nota), estado (borrador / enviada), fecha de envío y quién la envió (el usuario o un administrador).
 
 Los datos de prueba son siempre inventados. Nunca datos reales de empleados en el código ni en git.
 
@@ -90,8 +92,9 @@ Los datos de prueba son siempre inventados. Nunca datos reales de empleados en e
 - Ana (jornada de 8 h) imputa el lunes 2,5 h a «Web cliente A / Diseño», 3 h a «Web cliente A / Desarrollo» y 2,5 h a «Interno / Reuniones» → el lunes muestra **8 / 8 h** como completo.
 - Ana imputa 2,3 h → se rechaza porque no es múltiplo de 0,25 h.
 - Ana añade 1 h más el lunes (9 h en total) → se guarda con un aviso de que supera la jornada.
-- Ana intenta imputar mañana → se rechaza por ser una fecha futura.
-- Ana envía la semana e intenta editar el registro de 2,5 h → se rechaza. El admin la devuelve a borrador y Ana ya puede editarlo.
-- El admin desactiva la tarea «Diseño» → deja de aparecer al imputar, pero las horas ya imputadas siguen en los informes y Ana puede editarlas mientras la semana esté en borrador.
-- El admin exporta la semana filtrando por «Web cliente A» → el CSV y el XLSX tienen 2 filas, con las columnas usuario, fecha, proyecto, tarea, horas y descripción, y suman 5,5 h.
+- Ana escribe «2.5» o «2,5» → se guardan 2,5 h en los dos casos.
+- Ana imputa 8 h mañana → se guardan.
+- Ana selecciona solo las 2,5 h de «Diseño» y las envía → quedan bloqueadas y las otras dos siguen en borrador. El admin las devuelve a borrador y Ana ya puede editarlas.
+- El admin desactiva la partida «Diseño» → deja de aparecer al imputar, pero las horas ya imputadas siguen en los informes y Ana puede editarlas mientras estén en borrador.
+- El admin exporta la semana filtrando por «Web cliente A» → el CSV y el XLSX tienen 2 filas, con las columnas usuario, fecha, proyecto, capítulo, partida, horas, descripción y estado, y suman 5,5 h.
 - Un usuario desactivado intenta iniciar sesión → se rechaza.

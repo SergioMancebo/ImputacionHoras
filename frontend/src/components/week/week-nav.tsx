@@ -1,38 +1,60 @@
+"use client";
+
 import Link from "next/link";
 
+import { ESTADO_TEXT } from "@/lib/summary";
 import { addDays, mondayOf, weekTitle } from "@/lib/week";
-import type { WeekStatus } from "@/lib/types";
+import type { WeekState } from "@/lib/types";
 
-/** Semana anterior / actual / siguiente y salto a una fecha. La semana va en la URL. */
+/** Título de la semana, su estado y el salto a otras. La semana va en la URL. */
 export function WeekNav({
   monday,
   today,
   estado,
+  wholeWeek,
+  onToggleView,
 }: {
   monday: string;
   today: string;
-  estado: WeekStatus;
+  estado: WeekState;
+  wholeWeek: boolean;
+  onToggleView: () => void;
 }) {
-  const current = mondayOf(today);
   return (
-    <div className="week-nav">
-      <h2>
+    <div className="week-head">
+      <h1>
         {weekTitle(monday)}{" "}
-        <span className={`badge ${estado}`} aria-label="Estado de la semana">
-          {estado === "submitted" ? "Enviada" : "Borrador"}
+        <span className={`badge ${estado}`} role="status" aria-label="Estado de la semana">
+          {ESTADO_TEXT[estado]}
         </span>
-      </h2>
-      <nav aria-label="Semanas" className="week-links">
-        <Link href={`/?semana=${addDays(monday, -7)}`}>← Semana anterior</Link>
-        {monday !== current && <Link href={`/?semana=${current}`}>Semana actual</Link>}
-        <Link href={`/?semana=${addDays(monday, 7)}`}>Semana siguiente →</Link>
+      </h1>
+      <nav aria-label="Semanas" className="week-moves">
+        <div className="segmented">
+          <Link href={`/?semana=${addDays(monday, -7)}`} aria-label="Semana anterior">
+            ← Anterior
+          </Link>
+          <Link href={`/?semana=${mondayOf(today)}`} aria-label="Semana actual">
+            Actual
+          </Link>
+          <Link href={`/?semana=${addDays(monday, 7)}`} aria-label="Semana siguiente">
+            Siguiente →
+          </Link>
+        </div>
         <form method="get" action="/" className="jump">
-          <label>
-            Ir a la fecha
-            <input type="date" name="semana" defaultValue={monday} required />
-          </label>
-          <button type="submit">Ir</button>
+          <input
+            type="date"
+            name="semana"
+            defaultValue={monday}
+            required
+            aria-label="Ir a la fecha"
+          />
+          <button type="submit" className="secondary">
+            Ir
+          </button>
         </form>
+        <button type="button" className="secondary only-mobile" onClick={onToggleView}>
+          {wholeWeek ? "Ver por día" : "Ver semana entera"}
+        </button>
       </nav>
     </div>
   );

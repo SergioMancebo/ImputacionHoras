@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { adminToken, createEmployee, createEntry, createProject, tokenFor } from "./api";
-import { ADMIN_EMAIL, login, loginAsAdmin, todayIso, uniqueEmail, uniqueName } from "./helpers";
+import { ADMIN_EMAIL, cell, expectHome, login, loginAsAdmin, addDays, mondayOf, saveStatus, todayIso, uniqueEmail, uniqueName } from "./helpers";
 
 /** Ancho de un móvil típico: ninguna pantalla debe desplazarse en horizontal. */
 test.use({ viewport: { width: 390, height: 844 } });
@@ -35,8 +35,7 @@ test("en móvil, las pantallas de admin y de empleado no desbordan en ancho", as
   const token = await tokenFor(request, email, password);
   await createEntry(request, token, {
     date: today,
-    project_id: project.id,
-    task_id: project.tasks[0].id,
+    partida_id: project.partidas[0].id,
     hours: "2.5",
     description: "Revisión de la maqueta con el cliente y notas de seguimiento",
   });
@@ -45,16 +44,44 @@ test("en móvil, las pantallas de admin y de empleado no desbordan en ancho", as
   await expectNoHorizontalOverflow(page);
   await page.goto("/admin/usuarios");
   await expectNoHorizontalOverflow(page, "Usuarios");
-  await page.goto("/admin/proyectos");
-  await expectNoHorizontalOverflow(page, `Tareas de ${project.nombre}`);
-  await page.goto("/admin/semanas");
-  await expectNoHorizontalOverflow(page, "Semanas del equipo");
+  await page.goto(`/admin/proyectos?proyecto=${project.id}`);
+  await page.getByRole("button", { name: "1 · TRABAJOS" }).click();
+  await expectNoHorizontalOverflow(page, "Partidas de 1 · TRABAJOS");
+  await page.goto(`/admin/envios?desde=${today}&hasta=${today}`);
+  await expectNoHorizontalOverflow(page, "Imputaciones para enviar o devolver");
   await page.goto(`/admin/imputaciones?desde=${today}&hasta=${today}`);
   await expectNoHorizontalOverflow(page, "Listado de imputaciones");
 
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
   await login(page, email, password);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Hola, /);
+  await expectHome(page);
+  await expectNoHorizontalOverflow(page, "Matriz semanal de horas");
+
+  // Un día cada vez: se ve el de hoy y se cambia con las tarjetas de arriba.
+  const partida = "101 Análisis funcional detallado";
+  const other = addDays(mondayOf(today), today === mondayOf(today) ? 1 : 0);
+  await expect(cell(page, partida, today)).toHaveValue("2,50");
+  await expect(cell(page, partida, other)).toBeHidden();
+  await page
+    .getByRole("region", { name: "Resumen de la semana" })
+    .getByRole("button")
+    .nth(today === mondayOf(today) ? 1 : 0)
+    .click();
+  await expect(cell(page, partida, today)).toBeHidden();
+  await cell(page, partida, other).fill("1,25");
+  await cell(page, partida, other).blur();
+  await expect(saveStatus(page)).toHaveText("✓ Guardado");
+
+  // El detalle y el buscador de partidas caben en la pantalla.
+  await page.getByRole("button", { name: new RegExp(`^Detalle y nota de ${partida}`) }).nth(
+    today === mondayOf(today) ? 1 : 0,
+  ).click();
+  await expect(page.getByRole("dialog")).toBeInViewport({ ratio: 1 });
+  await expectNoHorizontalOverflow(page);
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Ver semana entera" }).click();
+  await expect(cell(page, partida, today)).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await page.goto("/resumen");
   await expectNoHorizontalOverflow(page, "Semanas del mes");

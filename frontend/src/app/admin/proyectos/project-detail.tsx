@@ -6,10 +6,10 @@ import { formatHours } from "@/lib/format";
 import type { Project } from "@/lib/types";
 
 import { updateProjectAction } from "./actions";
-import { AddTaskForm, TaskRow } from "./task-forms";
+import { AddChapterForm, ChapterSection } from "./chapter-section";
 
-/** Un proyecto: sus datos editables, el total estimado y sus tareas. */
-export function ProjectCard({ project }: { project: Project }) {
+/** Un proyecto: sus datos editables, el total estimado y sus capítulos. */
+export function ProjectDetail({ project }: { project: Project }) {
   const { state, onSubmit, pending } = useEditAction(
     updateProjectAction.bind(null, project.id),
   );
@@ -21,7 +21,7 @@ export function ProjectCard({ project }: { project: Project }) {
       className={`card project ${project.activo ? "" : "inactive"}`}
     >
       <header className="project-head">
-        <h3>{project.nombre}</h3>
+        <h2>{project.nombre}</h2>
         <span className="muted">{project.cliente_departamento}</span>
         {!project.activo && <span className="badge">Inactivo</span>}
         <p className="total" aria-label="Total estimado">
@@ -56,35 +56,19 @@ export function ProjectCard({ project }: { project: Project }) {
             <option value="false">Inactivo</option>
           </select>
         </label>
-        <button type="submit" disabled={pending}>
+        <button type="submit" className="secondary" disabled={pending}>
           Guardar proyecto
         </button>
         <FormMessages state={state} />
       </form>
 
-      <details open>
-        <summary>Tareas ({project.tasks.length})</summary>
-        {project.tasks.length > 0 && (
-          <div className="table-scroll">
-            <table className="table" aria-label={`Tareas de ${project.nombre}`}>
-              <thead>
-                <tr>
-                  <th>Tarea</th>
-                  <th>Horas estimadas</th>
-                  <th>Estado</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {project.tasks.map((task) => (
-                  <TaskRow key={task.id} task={task} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <AddTaskForm projectId={project.id} />
-      </details>
+      <div>
+        <h3>Capítulos ({project.chapters.length})</h3>
+        {project.chapters.map((chapter) => (
+          <ChapterSection key={chapter.id} chapter={chapter} />
+        ))}
+      </div>
+      <AddChapterForm projectId={project.id} />
     </section>
   );
 }

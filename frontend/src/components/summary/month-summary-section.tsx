@@ -29,7 +29,7 @@ export async function MonthSummarySection({ mes, semana }: { mes: string; semana
         Total del mes: <strong>{hours2(month.total)}</strong>
       </p>
       <p className="muted">
-        En semanas enviadas: {hours2(month.total_enviado)} · En borrador:{" "}
+        Enviadas: {hours2(month.total_enviado)} · En borrador:{" "}
         {hours2(month.total_borrador)}
       </p>
       <div className="table-scroll">
@@ -56,8 +56,8 @@ export async function MonthSummarySection({ mes, semana }: { mes: string; semana
           </tbody>
         </table>
       </div>
-      <h3>Por proyecto y tarea</h3>
-      <HoursTable projects={month.projects} label="Horas del mes por proyecto y tarea" />
+      <h3>Por proyecto, capítulo y partida</h3>
+      <HoursTable projects={month.projects} label="Horas del mes por proyecto, capítulo y partida" />
     </section>
   );
 }

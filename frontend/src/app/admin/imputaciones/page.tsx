@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 
 import { AuthedPage, PageLoading } from "@/components/authed-page";
+import { FiltersForm } from "@/components/filters-form";
+import { PagesNav } from "@/components/pages-nav";
 import { apiFetch } from "@/lib/api";
 import { PAGE_SIZE, apiQuery, readEntryFilters, readPage } from "@/lib/entry-filters";
 import type { AdminEntries, Project, ProjectConsumption, User } from "@/lib/types";
@@ -8,7 +10,6 @@ import { todayIn } from "@/lib/week";
 
 import { ConsumptionTable } from "./consumption-table";
 import { EntriesTable } from "./entries-table";
-import { FiltersForm } from "./filters-form";
 
 const TIMEZONE = process.env.APP_TIMEZONE || "Europe/Madrid";
 
@@ -39,11 +40,18 @@ async function Control({ params }: { params: Record<string, unknown> }) {
     <>
       <FiltersForm
         key={query.toString()}
+        screen="/admin/imputaciones"
         filters={filters}
         users={users.data}
         projects={projects.data}
       />
-      <EntriesTable data={entries.data} filters={filters} page={page} />
+      <EntriesTable data={entries.data} filters={filters} />
+      <PagesNav
+        screen="/admin/imputaciones"
+        filters={filters}
+        page={page}
+        count={entries.data.count}
+      />
       <ConsumptionTable projects={consumption.data} />
     </>
   );
